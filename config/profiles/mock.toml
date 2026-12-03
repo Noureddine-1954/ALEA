@@ -1,0 +1,7 @@
+[model]
+backend = "mock"
+
+[remote]
+allow_network = false
+allow_paid_requests = false
+max_cost_usd = 0.0

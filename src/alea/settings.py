@@ -1,0 +1,132 @@
+"""Typed runtime settings and safe built-in defaults."""
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from pathlib import Path
+
+
+class Language(StrEnum):
+    FR = "fr"
+    EN = "en"
+
+
+class OutputFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+
+
+class Backend(StrEnum):
+    MOCK = "mock"
+    LOCAL_LLAMA = "local_llama"
+    OPENAI_COMPATIBLE = "openai_compatible"
+
+
+class RetrievalMethod(StrEnum):
+    BM25 = "bm25"
+
+
+def _positive(default: int) -> int:
+    return field(default=default, metadata={"minimum": 1})
+
+
+def _color(default: str) -> str:
+    return field(default=default, metadata={"pattern": r"#[a-fA-F0-9]{6}"})
+
+
+@dataclass(frozen=True)
+class AppSettings:
+    language: Language = Language.FR
+    max_question_chars: int = _positive(8000)
+    output_format: OutputFormat = OutputFormat.TEXT
+
+
+@dataclass(frozen=True)
+class ModelSettings:
+    backend: Backend = Backend.MOCK
+    id: str = ""
+    revision: str = ""
+    artifact: str = ""
+    quantization: str = ""
+    base_url: str = ""
+    api_key_env: str = field(
+        default="ALEA_API_KEY", metadata={"pattern": r"[A-Za-z_][A-Za-z0-9_]*"}
+    )
+    context_window: int = _positive(4096)
+    max_output_tokens: int = _positive(768)
+    temperature: float = 0.0
+    seed: int = 42
+    thinking: bool = False
+    request_timeout_seconds: int = _positive(90)
+    threads: int = _positive(4)
+    gpu_layers: int = 0
+
+
+@dataclass(frozen=True)
+class RetrievalSettings:
+    course_path: Path = Path("knowledge/cours.md")
+    method: RetrievalMethod = RetrievalMethod.BM25
+    top_k: int = _positive(4)
+    max_candidate_tools: int = _positive(6)
+    context_token_budget: int = _positive(1600)
+    embedding_model: str = ""
+
+
+@dataclass(frozen=True)
+class AgentSettings:
+    max_model_calls: int = _positive(5)
+    max_retries: int = 2
+    max_tool_calls: int = _positive(10)
+    max_runtime_seconds: int = _positive(180)
+    allow_standard_assumptions: bool = True
+
+
+@dataclass(frozen=True)
+class MathSettings:
+    float_abs_tol: float = 1e-10
+    float_rel_tol: float = 1e-9
+    max_count_input: int = _positive(100000)
+    max_enumerated_outcomes: int = _positive(10000)
+
+
+@dataclass(frozen=True)
+class EvaluationSettings:
+    seed: int = 42
+    dataset_dir: Path = Path("data/evaluation")
+    output_dir: Path = Path("runs")
+    repetitions: int = _positive(1)
+
+
+@dataclass(frozen=True)
+class RemoteSettings:
+    allow_network: bool = False
+    allow_paid_requests: bool = False
+    kaggle_kernel: str = ""
+    kaggle_accelerator: str = ""
+    kaggle_timeout_seconds: int = _positive(7200)
+    poll_interval_seconds: int = _positive(20)
+    max_cost_usd: float = 0.0
+
+
+@dataclass(frozen=True)
+class ThemeSettings:
+    primary: str = _color("#14243A")
+    accent: str = _color("#087F8C")
+    secondary: str = _color("#6D5BD0")
+    surface: str = _color("#F6F8FC")
+    text: str = _color("#152238")
+    success: str = _color("#197548")
+    warning: str = _color("#A35A08")
+    error: str = _color("#B42318")
+
+
+@dataclass(frozen=True)
+class Settings:
+    profile: str = "mock"
+    app: AppSettings = AppSettings()
+    model: ModelSettings = ModelSettings()
+    rag: RetrievalSettings = RetrievalSettings()
+    agent: AgentSettings = AgentSettings()
+    math: MathSettings = MathSettings()
+    evaluation: EvaluationSettings = EvaluationSettings()
+    remote: RemoteSettings = RemoteSettings()
+    theme: ThemeSettings = ThemeSettings()

@@ -1,0 +1,69 @@
+profile = "mock"
+
+[app]
+language = "fr"
+output_format = "text"
+max_question_chars = 8000
+
+[model]
+backend = "mock"
+id = ""
+revision = ""
+artifact = ""
+quantization = ""
+base_url = ""
+api_key_env = "ALEA_API_KEY"
+context_window = 4096
+max_output_tokens = 768
+temperature = 0.0
+seed = 42
+thinking = false
+request_timeout_seconds = 90
+threads = 4
+gpu_layers = 0
+
+[rag]
+course_path = "../knowledge/cours.md"
+method = "bm25"
+top_k = 4
+max_candidate_tools = 6
+context_token_budget = 1600
+embedding_model = ""
+
+[agent]
+max_model_calls = 5
+max_retries = 2
+max_tool_calls = 10
+max_runtime_seconds = 180
+allow_standard_assumptions = true
+
+[math]
+float_abs_tol = 1e-10
+float_rel_tol = 1e-9
+max_count_input = 100000
+max_enumerated_outcomes = 10000
+
+[evaluation]
+seed = 42
+dataset_dir = "../data/evaluation"
+output_dir = "../runs"
+repetitions = 1
+
+[remote]
+allow_network = false
+allow_paid_requests = false
+max_cost_usd = 0.0
+kaggle_kernel = ""
+kaggle_accelerator = ""
+kaggle_timeout_seconds = 7200
+poll_interval_seconds = 20
+
+[theme]
+primary = "#14243A"
+accent = "#087F8C"
+secondary = "#6D5BD0"
+surface = "#F6F8FC"
+text = "#152238"
+success = "#197548"
+warning = "#A35A08"
+error = "#B42318"
