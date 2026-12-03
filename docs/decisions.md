@@ -26,9 +26,27 @@
   resource policy. All M1 source IDs refer to project-authored provisional
   notes pending verification against permitted course material.
 
+## M2 decisions
+
+- Use the existing provisional ALEA notes and carry provenance and verification
+  inside every concept. The additional net-gain note derives from AGENTS.md § 7.
+  Keep a concept retrievable even when no registry entry cites its ID.
+- Use standard-library BM25 with positive log-IDF and unique normalized query
+  terms. Index section titles, bodies and registered tool descriptions. Exclude
+  provenance, verification and related-ID metadata from the search terms.
+  Bilingual phrase aliases are editable independently of code and course notes.
+- Rebuild on each retrieval. Hash length-prefixed relative filenames and their
+  exact bytes in sorted order. This fingerprint identifies the corpus; ranking
+  also depends on the vocabulary, configuration and registry at the chosen revision.
+- Pack whole excerpts followed by their candidate schemas in rank order,
+  skipping records that exceed the remaining budget. Count compact JSON words
+  and punctuation deterministically. This keeps formulas and conditions together.
+- Evaluate the returned, budgeted source list on bilingual development queries.
+  Scores express lexical relevance. The M3 caller owns semantic validation.
+
 ## Remaining work
 
-M2 adds verified course material and retrieval. M3 integrates the mock planner,
+Course verification awaits authorized material. M3 integrates the mock planner,
 validator, tool execution and renderer. M4 adds local inference, M5 extends
 syllabus coverage, M6 covers authorized remote compute, M7 evaluates the systems,
 and M8 prepares the presentation. AGENTS.md defines their acceptance criteria.

@@ -64,6 +64,10 @@ class ModelSettings:
 @dataclass(frozen=True)
 class RetrievalSettings:
     course_path: Path = Path("knowledge/cours.md")
+    vocabulary_path: Path = Path("config/vocabulary.toml")
+    bm25_k1: float = 1.2
+    bm25_b: float = field(default=0.75, metadata={"maximum": 1.0})
+    min_score: float = 0.0
     method: RetrievalMethod = RetrievalMethod.BM25
     top_k: int = _positive(4)
     max_candidate_tools: int = _positive(6)

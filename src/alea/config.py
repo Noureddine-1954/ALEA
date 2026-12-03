@@ -150,6 +150,11 @@ def load_settings(
                 minimum = item.metadata.get("minimum", 0)
                 if isinstance(value, (int, float)) and value < minimum:
                     raise ValueError(f"expected a value >= {minimum}")
+                if "maximum" in item.metadata and isinstance(value, (int, float)):
+                    if value > item.metadata["maximum"]:
+                        raise ValueError(
+                            f"expected a value <= {item.metadata['maximum']}"
+                        )
                 if "pattern" in item.metadata and not re.fullmatch(
                     item.metadata["pattern"], str(value)
                 ):

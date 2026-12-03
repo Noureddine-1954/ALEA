@@ -24,6 +24,10 @@ gpu_layers = 0
 
 [rag]
 course_path = "../knowledge/cours.md"
+vocabulary_path = "vocabulary.toml"
+bm25_k1 = 1.2
+bm25_b = 0.75
+min_score = 0.0
 method = "bm25"
 top_k = 4
 max_candidate_tools = 6

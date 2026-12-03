@@ -1,0 +1,16 @@
+{"id":"fr-de-mise","question":"On lance un dé après avoir misé 1 $. Si le résultat est un 5 ou un 6 on double la mise sinon on la perd. Comment calculer la probabilité de gagner 1 $ ?","sources":["PROB-UNIFORM-001","RV-NET-GAIN-001"]}
+{"id":"en-bet","question":"With a fair die, what is the probability of a positive net gain on my bet?","sources":["PROB-UNIFORM-001","RV-NET-GAIN-001"]}
+{"id":"en-arrangement","question":"How many ordered draws without replacement are possible?","sources":["COMB-ARRANGEMENT-001"]}
+{"id":"en-combination","question":"How many unordered draws without replacement are possible?","sources":["COMB-COMBINATION-001"]}
+{"id":"en-tuples","question":"How many ordered draws with replacement are possible?","sources":["COMB-TUPLES-001"]}
+{"id":"fr-arrangement","question":"Tirages sans remise, l’ordre compte. Combien de possibilités ?","sources":["COMB-ARRANGEMENT-001"]}
+{"id":"fr-combination","question":"Tirages sans remise, l’ordre ne compte pas. Combien de possibilités ?","sources":["COMB-COMBINATION-001"]}
+{"id":"fr-tuples","question":"Tirages avec remise, l’ordre compte. Combien de possibilités ?","sources":["COMB-TUPLES-001"]}
+{"id":"en-mean","question":"What is the expected value of this discrete distribution?","sources":["RV-EXPECTATION-001"]}
+{"id":"fr-mean","question":"Quelle est l’espérance du gain sur ce dé ?","sources":["RV-EXPECTATION-001"]}
+{"id":"fr-uniform","question":"Quelle est la probabilité de faire six avec un dé équilibré ?","sources":["PROB-UNIFORM-001"]}
+{"id":"en-stddev","question":"Find the standard deviation of the distribution.","sources":["RV-STDDEV-001"]}
+{"id":"fr-complement","question":"Comment calculer la probabilité de l’événement complémentaire ?","sources":["PROB-COMPLEMENT-001"]}
+{"id":"en-multiset","question":"How many different words can I form using all the letters of BANANA?","sources":["COMB-MULTISET-001"]}
+{"id":"fr-variance","question":"Comment calculer la variance discrète ?","sources":["RV-VARIANCE-001"]}
+{"id":"en-subsets","question":"Count all subsets of a finite set.","sources":["COMB-POWERSET-001"]}

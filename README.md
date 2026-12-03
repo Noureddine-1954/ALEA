@@ -2,7 +2,56 @@
 
 Agent Logique d’Évaluation de l’Aléatoire, an academic probability project at ENSA Khouribga.
 M1 provides an offline Python library for finite counting, probabilities and
-discrete moments. The CLI checks configuration.
+discrete moments. M2 retrieves course concepts and candidate tools offline.
+
+## Retrieve course concepts
+
+From the repository root, after installation:
+
+```sh
+uv run --locked --offline alea retrieve 'Combien de tirages ordonnés sans remise ?'
+printf '%s\n' 'What is the expected value?' | uv run --locked --offline alea retrieve --format json
+uv run --locked --offline alea coverage
+uv run --locked --offline python -m alea.retrieval.evaluate
+```
+
+In Python, call `retrieve(question, load_settings().rag)` from
+`alea.retrieval`. The result carries a corpus SHA-256, ranked concept records
+with BM25 scores, complete Markdown excerpts, provenance, verification status,
+formulas and conditions. Candidate records describe registered Python parameter
+and return types, versions and source IDs. Retrieve treats Markdown as data.
+The caller decides whether a concept applies to the question before using any tool.
+
+`matched` indicates a lexical match. `no_match` means no indexed term cleared
+the score filter. `context_limit` means matches exceeded the budget.
+`empty_query` reports blank input and exits 2. Other retrieval statuses exit 0.
+Input, configuration and corpus errors exit 2 with diagnostics on stderr.
+JSON goes to stdout. The coverage command lists every ingested source ID and
+its registered tools, with an empty array for unmapped concepts in JSON.
+
+| Retrieval setting | Effect |
+| --- | --- |
+| `rag.course_path` | UTF-8 Markdown file or directory containing chapters (recursively sorted `*.md`). |
+| `rag.vocabulary_path` | TOML file with stop words and bilingual synonym groups. Longest phrases match first, before stop-word removal. |
+| `rag.bm25_k1`, `rag.bm25_b` | Term-frequency saturation (≥ 0) and length normalization (0–1). |
+| `rag.min_score`, `rag.top_k` | Minimum BM25 score and maximum ranked sources considered. Zero-overlap sources are always omitted. Source ID breaks score ties. |
+| `rag.max_candidate_tools` | Maximum distinct registered schemas, selected by retained source rank then tool ID. |
+| `rag.context_token_budget` | Upper bound on estimated context units. Each word or punctuation mark in a compact JSON hit or schema counts as one unit. The diagnostic envelope is excluded. Model-specific tokenization belongs in the future backend. |
+
+To extend the course, follow an existing `## STABLE-ID — Title` section. Start
+each section with contiguous single-line metadata bullets for `Source`,
+`Verification`, and `Applicability`, plus optional `Formula` and comma-separated
+`Related` IDs. Keep definitions, examples, counterexamples and any more detailed
+citation in the section. Cite only material the project has permission to use.
+The retrieval call rebuilds its small index from the configured files.
+The index uses course text and linked M1 registry descriptions in both languages.
+
+The development evaluation uses expected source IDs in
+[data/evaluation/retrieval-dev.jsonl](data/evaluation/retrieval-dev.jsonl).
+For each query it divides the number of expected IDs present in the returned
+context by the number annotated, then averages across queries. Set
+`ALEA_RAG__TOP_K` to compare cutoffs. See [M2 progress](docs/progress.md)
+for measured recall, coverage and limitations.
 
 ## Worked example — net gain on a fair die
 
