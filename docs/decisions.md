@@ -44,9 +44,28 @@
 - Evaluate the returned, budgeted source list on bilingual development queries.
   Scores express lexical relevance. The M3 caller owns semantic validation.
 
+## M3 decisions
+
+- Keep provider generation behind a synchronous typed protocol. The included
+  mock has an exact-question demonstration mode and an injectable sequence of
+  raw JSON responses for testing corrections. Benchmarking natural-language
+  understanding requires a real provider and independent exercise families.
+- Validate all step schemas, types, source links and backward references before
+  dispatch. Use the M1 signature as the argument contract and M2 candidates
+  as the per-question allowlist. The JSON representation of a fraction requires
+  an integer numerator and a positive integer denominator.
+- Run mathematical domain checks on resolved arguments through the registry.
+  Keep Fraction values in memory through nested calls and serialize at the
+  output boundary. Verify cardinality and complement identities, probability
+  ranges, nonnegative dispersion, floating-point finiteness and output limits
+  where applicable.
+- Retry malformed plans and mathematical domain failures with specific feedback.
+  Keep failed calls in the trace, reset intermediate values for each attempt
+  and enforce cumulative budgets. A failed result invariant terminates execution.
+  A cooperative deadline permits the current synchronous operation to finish.
+
 ## Remaining work
 
-Course verification awaits authorized material. M3 integrates the mock planner,
-validator, tool execution and renderer. M4 adds local inference, M5 extends
+Course verification awaits authorized material. M4 adds local inference, M5 extends
 syllabus coverage, M6 covers authorized remote compute, M7 evaluates the systems,
 and M8 prepares the presentation. AGENTS.md defines their acceptance criteria.

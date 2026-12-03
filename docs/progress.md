@@ -33,3 +33,24 @@ validity, exercise-solving accuracy or performance on held-out families.
 A mock planner can consume the typed hits and candidate schemas, examine
 conditions and verification status, and handle empty or budget-limited contexts.
 Semantic validation, execution and answer rendering remain M3 work.
+
+## M3 controlled pipeline
+
+The mock provider, strict JSON plan parser, registry executor and deterministic
+renderer are implemented in `src/alea/agent/`. The `solve` CLI accepts a quoted
+question or stdin. Integration tests cover invalid plans, bounded correction,
+attempt isolation, nested references, source authorization, terminal outcomes
+and resource limits. The M1 registry and M2 retrieval API are unchanged.
+
+| Scripted target | Computed result | Executed calls |
+| --- | --- | --- |
+| Win $1 net | 1/3 | Uniform probability |
+| Lose the stake | 2/3 | Uniform probability, complement |
+| Expected net gain | −1/3 dollar | Two uniform probabilities, expectation |
+| Variance of net gain | 8/9 dollar² | Two uniform probabilities, variance |
+
+The biased-die fixture requests face probabilities. The README contains exact
+demo commands. Scripted results demonstrate orchestration and exact arithmetic.
+Course notes remain provisional. M4 can implement the provider protocol and
+measure local inference, grounding, schema compliance and latency. No inference
+performance or natural-language accuracy has been measured in M3.

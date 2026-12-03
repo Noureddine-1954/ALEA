@@ -77,6 +77,11 @@ class RetrievalSettings:
 
 @dataclass(frozen=True)
 class AgentSettings:
+    max_plan_steps: int = _positive(10)
+    max_response_chars: int = _positive(16000)
+    max_argument_depth: int = _positive(12)
+    max_result_bits: int = _positive(4096)
+    detailed_trace: bool = True
     max_model_calls: int = _positive(5)
     max_retries: int = 2
     max_tool_calls: int = _positive(10)

@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 
+from alea.agent import solve
+from alea.agent.render import render
 from alea.config import ConfigError, load_settings
 from alea.retrieval import coverage, retrieve
 from alea.settings import Language, OutputFormat
@@ -24,8 +26,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "command",
-        choices=["check-config", "retrieve", "coverage"],
-        help="Validate settings, retrieve course notes, or inspect tool coverage.",
+        choices=["check-config", "retrieve", "coverage", "solve"],
+        help="Check settings, retrieve notes, inspect coverage or solve a scripted mock demo.",
     )
     parser.add_argument(
         "--config",
@@ -62,8 +64,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigError as error:
         parser.error(str(error))
 
-    if args.command != "retrieve" and args.question is not None:
-        parser.error("Only retrieve accepts a question")
+    if args.command not in ("retrieve", "solve") and args.question is not None:
+        parser.error("Only retrieve and solve accept a question")
     try:
         if args.command == "coverage":
             rows = coverage(settings.rag)
@@ -73,12 +75,30 @@ def main(argv: Sequence[str] | None = None) -> int:
                 for source_id, tools in rows.items():
                     print(source_id, ", ".join(tools) or "—")
             return 0
-        if args.command == "retrieve":
+        if args.command in ("retrieve", "solve"):
             question = args.question
             if question is None:
                 question = sys.stdin.read(settings.app.max_question_chars + 1)
-            if len(question) > settings.app.max_question_chars:
+            if (
+                args.command == "retrieve"
+                and len(question) > settings.app.max_question_chars
+            ):
                 parser.error("Question exceeds app.max_question_chars")
+            if args.command == "solve":
+                answer = solve(question, settings)
+                print(
+                    render(
+                        answer,
+                        structured=settings.app.output_format == OutputFormat.JSON,
+                    )
+                )
+                return {
+                    "solved": 0,
+                    "backend_unavailable": 3,
+                    "resource_limit": 4,
+                    "validation_failed": 4,
+                    "internal_error": 4,
+                }.get(answer.status, 2)
             result = retrieve(question, settings.rag)
             if settings.app.output_format == OutputFormat.JSON:
                 print(json.dumps(asdict(result), ensure_ascii=False))

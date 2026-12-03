@@ -35,6 +35,11 @@ context_token_budget = 1600
 embedding_model = ""
 
 [agent]
+max_plan_steps = 10
+max_response_chars = 16000
+max_argument_depth = 12
+max_result_bits = 4096
+detailed_trace = true
 max_model_calls = 5
 max_retries = 2
 max_tool_calls = 10

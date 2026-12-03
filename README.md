@@ -4,6 +4,69 @@ Agent Logique d’Évaluation de l’Aléatoire, an academic probability project
 M1 provides an offline Python library for finite counting, probabilities and
 discrete moments. M2 retrieves course concepts and candidate tools offline.
 
+## Solve a scripted probability exercise
+
+Run these commands from the repository root in the installed environment.
+The mock selects a plan by exact question text. The registry computes each
+answer locally. Other wording can produce an abstention.
+
+```sh
+alea solve 'On lance un dé après avoir misé 1 $. Si le résultat est un 5 ou un 6 on double la mise sinon on la perd. Comment calculer la probabilité de gagner 1 $ ?'
+alea solve 'Pour un dé équilibré à six faces, quelle est la probabilité complémentaire de perdre si 5 et 6 gagnent ?'
+alea solve 'Pour un dé équilibré à six faces, quelle est l’espérance du gain net de +1 sur 5 ou 6 et −1 sinon ?'
+alea solve --format json 'Pour un dé équilibré à six faces, quelle est la variance du gain net de +1 sur 5 ou 6 et −1 sinon ?'
+printf '%s\n' 'Quelle est la probabilité de faire 5 ou 6 avec un dé biaisé ?' | alea solve
+```
+
+Prefix commands with `uv run --locked --offline` if the environment is inactive.
+The four computed results are 1/3, 2/3, −1/3 dollar and 8/9 dollar².
+The biased-die fixture asks for the relevant face probabilities. The JSON
+response includes the corpus fingerprint, candidate tools, attempts, step
+formulas, resolved arguments, computed values, verification and source
+provenance. Fractions use integer numerator and denominator fields.
+
+### Provider and plan interface
+
+Call `alea.agent.solve(question, settings, provider)`. The optional provider
+defaults to `MockProvider()`. A provider receives a `Request` with the original
+question, retrieved context, attempt number and, on correction, the previous
+response and validation feedback. It returns JSON text. For scripted tests,
+`MockProvider(responses=(invalid_json, corrected_json))` returns one response
+per attempt and repeats the final one if further corrections are requested.
+
+```json
+{
+  "status": "ready",
+  "assumptions": ["Le dé ordinaire à six faces est équilibré."],
+  "steps": [
+    {"id": "win", "tool": "uniform_probability", "args": {"favorable": 2, "total": 6}, "source": "PROB-UNIFORM-001"},
+    {"id": "lose", "tool": "complement_probability", "args": {"p": {"ref": "win"}}, "source": "PROB-COMPLEMENT-001"}
+  ],
+  "answer_ref": "lose"
+}
+```
+
+Both steps require their cited sources and tools in the current retrieval
+context. Integers, exact fraction objects, nested arrays and references to
+earlier results are supported. The final reference selects a computed value.
+A terminal provider response has exactly `status` and `message`, with status
+`needs_clarification` or `unsupported`.
+
+`model.backend` selects the provider. M3 ships `mock`. Retrieval uses the
+existing `rag` settings and execution uses the configured `math` limits.
+Under `agent`, `max_plan_steps`, `max_response_chars` and `max_argument_depth`
+bound each proposed plan. `max_result_bits` bounds exact output components.
+`max_model_calls`, `max_retries` and `max_tool_calls` bound the entire solve,
+including failed calls. The runtime deadline is cooperative between synchronous
+operations. Setting `detailed_trace=false` omits argument values.
+Setting `allow_standard_assumptions=false` requires confirmation of listed
+assumptions before execution. Facts stated in the exercise may be used directly.
+
+Solve exits 0 when solved, 2 for clarification, unsupported or malformed input,
+3 for provider unavailability and 4 for resource, validation or invariant
+failure. Passing the checks establishes numerical and structural properties.
+Assessing whether a plan accurately models new wording remains a separate task.
+
 ## Retrieve course concepts
 
 From the repository root, after installation:
