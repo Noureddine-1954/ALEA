@@ -86,6 +86,18 @@ class MathSettings:
     float_rel_tol: float = 1e-9
     max_count_input: int = _positive(100000)
     max_enumerated_outcomes: int = _positive(10000)
+    max_rational_bits: int = _positive(16384)
+
+    def __post_init__(self) -> None:
+        for limit in (
+            self.max_count_input,
+            self.max_enumerated_outcomes,
+            self.max_rational_bits,
+        ):
+            if type(limit) is not int:
+                raise TypeError("Math resource limits must be integers")
+            if limit < 1:
+                raise ValueError("Math resource limits must be positive")
 
 
 @dataclass(frozen=True)

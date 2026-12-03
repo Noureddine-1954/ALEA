@@ -1,7 +1,64 @@
 # ALEA
 
 Agent Logique d’Évaluation de l’Aléatoire, an academic probability project at ENSA Khouribga.
-Milestone M0 provides a package and a local configuration check.
+M1 provides an offline Python library for finite counting, probabilities and
+discrete moments. The CLI checks configuration.
+
+## Worked example — net gain on a fair die
+
+Stake $1 on a fair six-sided die. A 5 or 6 returns $2 including the stake,
+for a net gain of $1. Each of the other four faces returns $0, for a net
+gain of −$1. After installation, this example runs in `uv run --locked --offline python`.
+
+```python
+from alea.tools import (
+    complement_probability,
+    expectation,
+    uniform_probability,
+    variance,
+)
+
+faces = range(1, 7)
+winning_faces = {5, 6}
+win = uniform_probability(len(winning_faces), len(faces))
+lose = complement_probability(win)
+net_gain = [(2 - 1, win), (0 - 1, lose)]
+print(win, lose, expectation(net_gain), variance(net_gain))
+# 1/3 2/3 -1/3 8/9
+```
+
+The mean is (+1)(1/3) + (−1)(2/3) = −1/3 dollar per bet.
+The squared deviations from that mean are (4/3)² and (−2/3)².
+Their weighted sum is (1/3)(16/9) + (2/3)(4/9) = 8/9 dollar².
+The face-count calculation relies on equiprobability.
+
+## Mathematical API
+
+Import the functions from `alea.tools`.
+
+| Functions | Inputs and results |
+| --- | --- |
+| `count_product`, `ordered_with_replacement`, `arrangement`, `factorial`, `permutation_with_repetition`, `combination`, `power_set_size` | Exact integer counts. Supply stage sizes or group multiplicities as a sequence. Selection without replacement requires 0 ≤ k ≤ n. The empty selection counts once. |
+| `binomial_expansion`, `stirling_approximation` | The first returns the integer coefficients of (a+b)ⁿ in increasing powers of b. The second returns the leading floating-point approximation to n! for n ≥ 1. |
+| `uniform_probability`, `complement_probability` | Exact `Fraction` probabilities. Count elementary outcomes only when the finite universe is equiprobable. |
+| `expectation`, `variance`, `standard_deviation` | Supply a sequence of distinct (outcome, probability) tuples with exact masses summing to one. Expectation and population variance return `Fraction`. Standard deviation returns a `Fraction` for rational roots and a `float` approximation for irrational roots. |
+
+Counts require Python integers. Outcomes and probabilities accept integers and
+`fractions.Fraction`. For exact decimal input, use `Fraction("0.1")`. Invalid
+types raise `TypeError`, and invalid mathematical domains raise `ValueError`.
+
+Direct calls use the built-in math limits. Pass `limits=load_settings().math`
+from `alea.config` to apply a configured profile. `math.max_count_input`
+bounds counts, including the sum of multiset multiplicities.
+`math.max_enumerated_outcomes` bounds sequence lengths and binomial row size.
+`math.max_rational_bits` bounds reduced numerators and denominators of rational
+inputs, running sums and results. Exceeding a bound or the representable float
+range raises `alea.tools.MathLimitError`.
+
+`TOOL_REGISTRY["combination"]`, for example, exposes the tool's version, named
+Python parameter schema, return annotation, formula, conditions, examples and
+source IDs. Its `call({"n": 4, "k": 2})` returns 6. Each source ID refers to
+a provisional, project-authored note in [knowledge/cours.md](knowledge/cours.md).
 
 ## Run the foundation checks
 
@@ -47,7 +104,7 @@ base file.
 `model.api_key_env` holds the name of a credential variable. Keep the credential
 in the process environment. The configuration check needs no credentials and
 performs no inference or network requests. Configuration for later milestones
-is available under `model`, `rag`, `agent`, `math`, `evaluation`, `remote`
+is available under `model`, `rag`, `agent`, `evaluation`, `remote`
 and `theme`.
 
 The [decision log](docs/decisions.md) records the course format and remaining

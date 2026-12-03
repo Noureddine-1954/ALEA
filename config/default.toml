@@ -42,6 +42,7 @@ float_abs_tol = 1e-10
 float_rel_tol = 1e-9
 max_count_input = 100000
 max_enumerated_outcomes = 10000
+max_rational_bits = 16384
 
 [evaluation]
 seed = 42
