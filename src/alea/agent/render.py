@@ -5,13 +5,20 @@ from dataclasses import asdict
 from decimal import Context, Decimal, localcontext
 from fractions import Fraction
 
-from alea.agent import Answer
+from alea.agent import Answer, Citation
 
 
 def _fraction(value: object) -> dict[str, int]:
     if isinstance(value, Fraction):
         return {"numerator": value.numerator, "denominator": value.denominator}
     raise TypeError("Unsupported response value")
+
+
+def _citation(source: Citation) -> str:
+    return (
+        f"{source.source_id} · {source.file} · "
+        f"{source.provenance} [{source.verification}]"
+    )
 
 
 def render(answer: Answer, *, structured: bool) -> str:
@@ -22,6 +29,16 @@ def render(answer: Answer, *, structured: bool) -> str:
         else answer.provider
     )
     data["scripted"] = answer.provider == "mock"
+    data["verification"] = {
+        "calculation": (
+            "passed"
+            if answer.status == "solved"
+            else "failed"
+            if answer.status == "internal_error"
+            else "incomplete"
+        ),
+        "interpretation": "unverified",
+    }
     value = answer.result
     approximation = ""
     if isinstance(value, Fraction):
@@ -41,6 +58,9 @@ def render(answer: Answer, *, structured: bool) -> str:
         answer.status,
         *(f"Hypothèse : {a}" for a in answer.assumptions),
     ]
+    if answer.modeling_source:
+        lines.append(f"Énoncé : « {answer.evidence} »")
+        lines.append(f"Modélisation : {_citation(answer.modeling_source)}")
     for row in answer.trace:
         args = (
             json.dumps(row.arguments, default=_fraction)
@@ -51,12 +71,14 @@ def render(answer: Answer, *, structured: bool) -> str:
             f"[{row.attempt}] {row.step} · {row.tool} {args} · "
             f"{row.formula} = {row.error or row.result}"
         )
-        lines.append(
-            f"  {row.source.source_id} · {row.source.file} · "
-            f"{row.source.provenance} [{row.source.verification}]"
-        )
+        lines.append(f"  {_citation(row.source)}")
+        if row.references:
+            lines.append(
+                "  "
+                + ", ".join(f"{path} ← {step}" for path, step in row.references.items())
+            )
     if value is not None:
-        lines.append("Contrôles numériques validés.")
+        lines.append("Contrôles numériques validés. Interprétation non vérifiée.")
         lines.append(f"Résultat ({answer.answer_ref}) = {value}{approximation}")
     if answer.message:
         lines.append(answer.message)

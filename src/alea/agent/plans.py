@@ -2,11 +2,11 @@
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from types import UnionType
-from typing import TypeAlias, get_args, get_origin
+from typing import Literal, TypeAlias, get_args, get_origin
 
 from alea.mathematics.validation import MathLimitError
 from alea.registry import TOOL_REGISTRY, Result
@@ -35,15 +35,24 @@ class Step:
 
 
 @dataclass(frozen=True)
+class Grounding:
+    """A passage in the question and a retrieved concept used to interpret it."""
+
+    evidence: str
+    source: str
+
+
+@dataclass(frozen=True)
 class Plan:
     steps: tuple[Step, ...]
     answer_ref: str
     assumptions: tuple[str, ...]
+    grounding: Grounding | None = None
 
 
 @dataclass(frozen=True)
 class Stop:
-    status: str
+    status: Literal["needs_clarification", "unsupported"]
     message: str
 
 
@@ -63,6 +72,10 @@ def _fields(value: object, *names: str) -> dict[str, object]:
 def _text(value: object) -> str:
     if not isinstance(value, str) or not value.strip():
         raise PlanError("Expected nonempty text")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise PlanError("Invalid Unicode in plan text") from error
     return value
 
 
@@ -122,11 +135,15 @@ def _argument(
     raise PlanError(f"Invalid argument for {expected}")
 
 
-def parse(raw: str, context: RetrievalResult, settings: Settings) -> Plan | Stop:
+def parse(
+    raw: str, context: RetrievalResult, settings: Settings, *, question: str = ""
+) -> Plan | Stop:
     if len(raw) > settings.agent.max_response_chars:
         raise MathLimitError("Provider response size limit exceeded")
     try:
         data = json.loads(raw, object_pairs_hook=_pairs)
+    except PlanError:
+        raise
     except (ValueError, RecursionError) as error:
         raise PlanError("Invalid JSON response") from error
     if not isinstance(data, dict):
@@ -134,7 +151,8 @@ def parse(raw: str, context: RetrievalResult, settings: Settings) -> Plan | Stop
     if data.get("status") in ("needs_clarification", "unsupported"):
         _fields(data, "status", "message")
         return Stop(data["status"], _text(data["message"]))
-    _fields(data, "status", "steps", "assumptions", "answer_ref")
+    optional = ("grounding",) if "grounding" in data else ()
+    _fields(data, "status", "steps", "assumptions", "answer_ref", *optional)
     if data["status"] != "ready":
         raise PlanError("Unknown plan status")
     rows, assumptions = data["steps"], data["assumptions"]
@@ -145,6 +163,14 @@ def parse(raw: str, context: RetrievalResult, settings: Settings) -> Plan | Stop
     notes = tuple(_text(a) for a in assumptions)
     available = {t.id for t in context.tools}
     sources = {h.concept.source_id for h in context.hits}
+    grounding = None
+    if "grounding" in data:
+        fields = _fields(data["grounding"], "evidence", "source")
+        grounding = Grounding(_text(fields["evidence"]), _text(fields["source"]))
+        if grounding.evidence not in question:
+            raise PlanError("Grounding evidence is absent from the question")
+        if grounding.source not in sources:
+            raise PlanError("Grounding source is absent from retrieval")
     steps = []
     prior: dict[str, object] = {}
     for row in rows:
@@ -174,7 +200,16 @@ def parse(raw: str, context: RetrievalResult, settings: Settings) -> Plan | Stop
     answer = _text(data["answer_ref"])
     if answer not in prior:
         raise PlanError("Unknown answer_ref")
-    return Plan(tuple(steps), answer, notes)
+    return Plan(tuple(steps), answer, notes, grounding)
+
+
+def references(arg: Argument, path: str) -> Iterator[tuple[str, str]]:
+    """Locate dependencies even after a nested argument has been resolved."""
+    if isinstance(arg, Ref):
+        yield path, arg.step
+    elif isinstance(arg, tuple):
+        for index, item in enumerate(arg):
+            yield from references(item, f"{path}/{index}")
 
 
 def resolve(arg: Argument, values: dict[str, Result]) -> object:

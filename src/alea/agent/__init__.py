@@ -2,17 +2,19 @@
 
 import math
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from fractions import Fraction
 from time import monotonic
 from types import UnionType
-from typing import get_args, get_origin
+from typing import Literal, get_args, get_origin
 
-from alea.agent.plans import PlanError, Stop, parse, resolve
+from alea.agent.plans import Plan, PlanError, Stop, parse, references, resolve
 from alea.agent.provider import MockProvider, Provider, Request
 from alea.mathematics.validation import MathLimitError
 from alea.registry import TOOL_REGISTRY, Result
 from alea.retrieval import retrieve
+from alea.retrieval.corpus import Concept
 from alea.settings import Settings
 
 PROBABILITIES = {"uniform_probability", "complement_probability"}
@@ -25,6 +27,12 @@ class Citation:
     provenance: str
     verification: str
 
+    @classmethod
+    def from_concept(cls, concept: Concept) -> "Citation":
+        return cls(
+            concept.source_id, concept.file, concept.source, concept.verification
+        )
+
 
 @dataclass
 class Calculation:
@@ -34,6 +42,8 @@ class Calculation:
     formula: str
     source: Citation
     arguments: dict[str, object] | None
+    tool_version: int
+    references: dict[str, str]
     result: Result | None = None
     verified: bool = False
     error: str = ""
@@ -41,7 +51,15 @@ class Calculation:
 
 @dataclass
 class Answer:
-    status: str
+    status: Literal[
+        "unsupported",
+        "solved",
+        "needs_clarification",
+        "backend_unavailable",
+        "resource_limit",
+        "internal_error",
+        "validation_failed",
+    ]
     provider: str
     question: str
     message: str = ""
@@ -50,6 +68,8 @@ class Answer:
     retrieved_sources: tuple[str, ...] = ()
     candidate_tools: tuple[str, ...] = ()
     assumptions: tuple[str, ...] = ()
+    evidence: str = ""
+    modeling_source: Citation | None = None
     trace: list[Calculation] = field(default_factory=list)
     corrections: list[str] = field(default_factory=list)
     answer_ref: str = ""
@@ -103,11 +123,58 @@ def _verify(tool: str, value: Result, args: dict[str, object], limit: int) -> No
         raise VerificationError("Negative dispersion")
     numbers = value if isinstance(value, tuple) else (value,)
     for number in numbers:
+        if isinstance(number, int) and number < 0:
+            raise VerificationError("Negative combinatorial count")
         if isinstance(number, (int, Fraction)):
             bits = max(number.numerator.bit_length(), number.denominator.bit_length())
             digits = sys.get_int_max_str_digits()
             if bits > limit or (digits and bits * math.log10(2) >= digits):
                 raise MathLimitError("Exact value exceeds output limit")
+
+
+def _execute(
+    plan: Plan,
+    sources: dict[str, Concept],
+    settings: Settings,
+    answer: Answer,
+    check_time: Callable[[], None],
+) -> Result:
+    """Run one validated plan with fresh intermediate values and a shared budget."""
+    if len(plan.steps) + len(answer.trace) > settings.agent.max_tool_calls:
+        raise MathLimitError("Cumulative tool call limit exceeded")
+    values: dict[str, Result] = {}
+    for step in plan.steps:
+        check_time()
+        tool = TOOL_REGISTRY[step.tool]
+        args = {key: resolve(arg, values) for key, arg in step.args.items()}
+        record = Calculation(
+            attempt=answer.attempts,
+            step=step.id,
+            tool=tool.id,
+            formula=tool.formula,
+            source=Citation.from_concept(sources[step.source]),
+            arguments=args if settings.agent.detailed_trace else None,
+            tool_version=tool.version,
+            references={
+                path: origin
+                for key, arg in step.args.items()
+                for path, origin in references(arg, "/" + key)
+            },
+        )
+        answer.trace.append(record)
+        try:
+            value = tool.call(args, limits=settings.math)
+            _verify(tool.id, value, args, settings.agent.max_result_bits)
+        except (MathLimitError, VerificationError) as error:
+            record.error = str(error)
+            raise
+        except (ValueError, TypeError) as error:
+            record.error = str(error)
+            raise ValueError(f"{step.id} ({tool.id}): {error}") from error
+        record.result = values[step.id] = value
+        record.verified = True
+        check_time()
+    return values[plan.answer_ref]
 
 
 def solve(
@@ -126,18 +193,21 @@ def solve(
         answer.status = "backend_unavailable"
         answer.message = "Configured provider is unavailable"
         return answer
-    if not question.strip():
-        answer.status = "needs_clarification"
-        answer.message = "Veuillez fournir un énoncé."
-        return answer
     if len(question) > settings.app.max_question_chars:
         answer.status = "resource_limit"
         answer.message = "Question exceeds app.max_question_chars"
+        return answer
+    if not question.strip():
+        answer.status = "needs_clarification"
+        answer.message = "Veuillez fournir un énoncé."
         return answer
     context = retrieve(question, settings.rag)
     answer.fingerprint = context.corpus_fingerprint
     answer.retrieved_sources = tuple(h.concept.source_id for h in context.hits)
     answer.candidate_tools = tuple(t.id for t in context.tools)
+    if monotonic() >= deadline:
+        answer.status, answer.message = "resource_limit", "Runtime limit exceeded"
+        return answer
     if not context.hits:
         answer.status = (
             "resource_limit" if context.status == "context_limit" else "unsupported"
@@ -157,48 +227,28 @@ def solve(
             raw = provider.generate(request)
             check_time()
             try:
-                plan = parse(raw, context, settings)
+                plan = parse(raw, context, settings, question=question)
                 check_time()
                 if isinstance(plan, Stop):
                     answer.status, answer.message = plan.status, plan.message
                     return answer
                 if plan.assumptions and not limits.allow_standard_assumptions:
                     answer.status = "needs_clarification"
-                    answer.message = "À confirmer : " + " ".join(plan.assumptions)
+                    answer.assumptions = plan.assumptions
+                    answer.message = "Veuillez confirmer les hypothèses."
                     return answer
-                if len(plan.steps) + len(answer.trace) > limits.max_tool_calls:
-                    raise MathLimitError("Cumulative tool call limit exceeded")
-                values: dict[str, Result] = {}
-                for step in plan.steps:
-                    check_time()
-                    tool = TOOL_REGISTRY[step.tool]
-                    args = {k: resolve(v, values) for k, v in step.args.items()}
-                    c = sources[step.source]
-                    record = Calculation(
-                        attempt,
-                        step.id,
-                        tool.id,
-                        tool.formula,
-                        Citation(c.source_id, c.file, c.source, c.verification),
-                        args if limits.detailed_trace else None,
-                    )
-                    answer.trace.append(record)
-                    try:
-                        value = tool.call(args, limits=settings.math)
-                        _verify(tool.id, value, args, limits.max_result_bits)
-                    except (ValueError, TypeError) as error:
-                        record.error = str(error)
-                        raise
-                    record.result = values[step.id] = value
-                    record.verified = True
-                    check_time()
+                answer.result = _execute(plan, sources, settings, answer, check_time)
                 answer.answer_ref = plan.answer_ref
-                answer.result = values[plan.answer_ref]
                 answer.probability = (
                     next(s.tool for s in plan.steps if s.id == plan.answer_ref)
                     in PROBABILITIES
                 )
                 answer.assumptions = plan.assumptions
+                if plan.grounding:
+                    answer.evidence = plan.grounding.evidence
+                    answer.modeling_source = Citation.from_concept(
+                        sources[plan.grounding.source]
+                    )
                 answer.status = "solved"
                 return answer
             except VerificationError as error:

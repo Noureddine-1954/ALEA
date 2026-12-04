@@ -3,18 +3,22 @@
 Agent Logique d’Évaluation de l’Aléatoire, an academic probability project at ENSA Khouribga.
 M1 provides an offline Python library for finite counting, probabilities and
 discrete moments. M2 retrieves course concepts and candidate tools offline.
+M3 validates and executes structured plans from a scripted mock provider.
 
 ## Solve a scripted probability exercise
 
 Run these commands from the repository root in the installed environment.
-The mock selects a plan by exact question text. The registry computes each
-answer locally. Other wording can produce an abstention.
+Each demo name supplies the full French question to the same retrieval and
+planning pipeline used by stdin. The mock recognizes the exact demonstration
+questions. The registry computes each answer locally. Other wording can
+produce an abstention.
 
 ```sh
+alea solve --demo win
+alea solve --demo loss
+alea solve --demo mean
+alea solve --demo variance --format json
 alea solve 'On lance un dé après avoir misé 1 $. Si le résultat est un 5 ou un 6 on double la mise sinon on la perd. Comment calculer la probabilité de gagner 1 $ ?'
-alea solve 'Pour un dé équilibré à six faces, quelle est la probabilité complémentaire de perdre si 5 et 6 gagnent ?'
-alea solve 'Pour un dé équilibré à six faces, quelle est l’espérance du gain net de +1 sur 5 ou 6 et −1 sinon ?'
-alea solve --format json 'Pour un dé équilibré à six faces, quelle est la variance du gain net de +1 sur 5 ou 6 et −1 sinon ?'
 printf '%s\n' 'Quelle est la probabilité de faire 5 ou 6 avec un dé biaisé ?' | alea solve
 ```
 
@@ -23,7 +27,9 @@ The four computed results are 1/3, 2/3, −1/3 dollar and 8/9 dollar².
 The biased-die fixture asks for the relevant face probabilities. The JSON
 response includes the corpus fingerprint, candidate tools, attempts, step
 formulas, resolved arguments, computed values, verification and source
-provenance. Fractions use integer numerator and denominator fields.
+provenance. Each executed step records its tool version and the paths of any
+references. For example, `/distribution/0/1` identifies the probability in the
+first distribution row. Fractions use integer numerator and denominator fields.
 
 ### Provider and plan interface
 
@@ -37,7 +43,8 @@ per attempt and repeats the final one if further corrections are requested.
 ```json
 {
   "status": "ready",
-  "assumptions": ["Le dé ordinaire à six faces est équilibré."],
+  "assumptions": [],
+  "grounding": {"evidence": "perdre si 5 et 6 gagnent", "source": "RV-NET-GAIN-001"},
   "steps": [
     {"id": "win", "tool": "uniform_probability", "args": {"favorable": 2, "total": 6}, "source": "PROB-UNIFORM-001"},
     {"id": "lose", "tool": "complement_probability", "args": {"p": {"ref": "win"}}, "source": "PROB-COMPLEMENT-001"}
@@ -45,6 +52,12 @@ per attempt and repeats the final one if further corrections are requested.
   "answer_ref": "lose"
 }
 ```
+
+This example uses the loss question. The optional `grounding` field links a
+verbatim passage in the question to a retrieved modeling note. The validator
+checks the passage and source ID. The renderer takes the citation and its
+verification state from the retrieved note. The JSON `verification` field
+reports the status of the calculation and marks the interpretation unverified.
 
 Both steps require their cited sources and tools in the current retrieval
 context. Integers, exact fraction objects, nested arrays and references to

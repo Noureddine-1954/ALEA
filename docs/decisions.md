@@ -63,6 +63,15 @@
   Keep failed calls in the trace, reset intermediate values for each attempt
   and enforce cumulative budgets. A failed result invariant terminates execution.
   A cooperative deadline permits the current synchronous operation to finish.
+- Track the modeling citation separately from the source of each formula. The
+  optional plan evidence must occur verbatim in the question and its concept
+  must be present in the retrieved context. These checks establish provenance.
+  The interpretation remains unverified even when the numerical checks pass.
+- Retain the tool version and argument-to-step references in both trace modes.
+  A correction starts with an empty result table. Step IDs are local to an
+  attempt, so the attempt number disambiguates repeated IDs in the trace.
+- Expose fixed demo names as CLI shortcuts to the original questions. Raw
+  text, stdin and shortcuts share retrieval, authorization and execution.
 
 ## Remaining work
 

@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from alea.agent import solve
+from alea.agent.provider import DEMO_QUESTIONS
 from alea.agent.render import render
 from alea.config import ConfigError, load_settings
 from alea.retrieval import coverage, retrieve
@@ -27,7 +28,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "command",
         choices=["check-config", "retrieve", "coverage", "solve"],
-        help="Check settings, retrieve notes, inspect coverage or solve a scripted mock demo.",
+        help="Check settings, retrieve notes, inspect coverage or run a mock demo.",
     )
     parser.add_argument(
         "--config",
@@ -54,7 +55,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=list(OutputFormat),
         help="Choose text or JSON output. Takes priority over --set app.output_format.",
     )
-    parser.add_argument("question", nargs="?", help="Retrieval question (or stdin).")
+    parser.add_argument(
+        "--demo",
+        choices=DEMO_QUESTIONS,
+        help="Select a scripted mock question for solve.",
+    )
+    parser.add_argument("question", nargs="?", help="Question text (or stdin).")
     args = parser.parse_intermixed_args(argv)
     overrides = dict(args.settings)
     if args.format is not None:
@@ -66,6 +72,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command not in ("retrieve", "solve") and args.question is not None:
         parser.error("Only retrieve and solve accept a question")
+    if args.demo is not None and (args.command != "solve" or args.question is not None):
+        parser.error("--demo requires solve and supplies the question")
     try:
         if args.command == "coverage":
             rows = coverage(settings.rag)
@@ -76,7 +84,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print(source_id, ", ".join(tools) or "—")
             return 0
         if args.command in ("retrieve", "solve"):
-            question = args.question
+            question = DEMO_QUESTIONS[args.demo] if args.demo else args.question
             if question is None:
                 question = sys.stdin.read(settings.app.max_question_chars + 1)
             if (
