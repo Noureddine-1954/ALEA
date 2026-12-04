@@ -14,6 +14,13 @@ def _words(text: str) -> list[str]:
     text = "".join(
         c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
     )
+    text = text.replace("∩", " intersection ")
+    text = text.replace("∪", " union ")
+    text = re.sub(
+        r"(p\s*\([^()]*)\|([^()]*\))",
+        r"\1 conditional \2",
+        text,
+    )
     return re.findall(r"[^\W_]+|>=|<=|[≥≤]", text)
 
 

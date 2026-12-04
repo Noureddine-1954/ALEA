@@ -1,0 +1,17 @@
+[model]
+backend = "openai_compatible"
+id = "openai/gpt-oss-120b"
+base_url = "https://api.groq.com/openai/v1"
+api_key_env = "GROQ_API_KEY"
+context_window = 131072
+max_output_tokens = 2048
+structured_output = "json_object"
+temperature = 0.0
+send_seed = false
+max_prompt_bytes = 64000
+request_timeout_seconds = 120
+billable = false
+
+[remote]
+allow_network = false
+allow_paid_requests = false

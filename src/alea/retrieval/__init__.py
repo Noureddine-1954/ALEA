@@ -180,14 +180,50 @@ def retrieve(
             continue
         hits.append(hit)
         units += cost
-    query_terms = set(terms)
-    tool_rows: list[tuple[float, Tool]] = []
-    for tool in registry.values():
-        metadata = " ".join(
-            (tool.id, tool.description, tool.formula, tool.applicability)
+    tool_documents = [
+        (
+            tool,
+            Counter(
+                vocabulary.tokens(
+                    " ".join(
+                        (
+                            tool.id,
+                            tool.description,
+                            tool.formula,
+                            tool.applicability,
+                        )
+                    )
+                )
+            ),
         )
-        tool_terms = set(vocabulary.tokens(metadata))
-        overlap = len(query_terms & tool_terms)
+        for tool in registry.values()
+    ]
+    average_tool_length = (
+        sum(doc.total() for _, doc in tool_documents) / len(tool_documents)
+        if tool_documents
+        else 1.0
+    ) or 1.0
+    tool_weights = {}
+    for term in terms:
+        frequency = sum(term in doc for _, doc in tool_documents)
+        tool_weights[term] = math.log1p(
+            (len(tool_documents) - frequency + 0.5) / (frequency + 0.5)
+        )
+    tool_rows: list[tuple[float, Tool]] = []
+    for tool, document in tool_documents:
+        norm = settings.bm25_k1 * (
+            1
+            - settings.bm25_b
+            + settings.bm25_b * document.total() / average_tool_length
+        )
+        overlap = sum(
+            tool_weights[term]
+            * document[term]
+            * (settings.bm25_k1 + 1)
+            / (document[term] + norm)
+            for term in terms
+            if term in document
+        )
         source_score = max(
             (hit.score for hit in ranked if hit.concept.source_id in tool.source_ids),
             default=0.0,
