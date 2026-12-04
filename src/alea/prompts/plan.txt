@@ -26,10 +26,20 @@ Use conditions=[] in a ready plan when there are no typed premises, or e.g.
 A ready plan has exactly status, assumptions, steps and answer_ref,
 with optional top-level conditions and grounding.
 Never add result_kind directly to a step or to the top-level object.
-For a probability result, use a top-level condition such as:
-"conditions":[{"step":"answer","premise":"result_kind","value":"probability"}]
-Replace answer with the actual step ID.
-For a density result, use value "density" instead.
+Conditions are optional. Every condition's step must exactly match an
+existing steps[].id. Never invent a step ID or copy a placeholder.
+For result_kind, the condition's step must identify the requested result.
+The allowed result_kind values are probability, density, distribution,
+count, set and moment.
+
+Example of a complete probability plan, only when the listed tool permits it:
+{"status":"ready","assumptions":[],"steps":[{"id":"event_probability","tool":"uniform_probability","args":{"favorable":1,"total":6}}],"answer_ref":"event_probability","conditions":[{"step":"event_probability","premise":"result_kind","value":"probability"}]}
+
+This example illustrates structure, not a predetermined solution.
+Use the actual question, available tools and appropriate parameters.
+Before returning JSON, ensure every condition references an existing step,
+every reference points to an earlier step, and answer_ref selects the
+requested quantity.
 Only declare supported mathematical conditions justified by the question.
 Never use decimal JSON numbers for exact rational arguments.
 Represent 0.5 as {"numerator":1,"denominator":2}.

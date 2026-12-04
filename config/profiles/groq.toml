@@ -15,3 +15,7 @@ billable = false
 [remote]
 allow_network = false
 allow_paid_requests = false
+
+[rag]
+max_candidate_tools = 12
+context_token_budget = 2400

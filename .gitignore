@@ -25,3 +25,5 @@ kaggle.json
 /knowledge/private/
 /knowledge/sources/*
 !/knowledge/sources/.gitkeep
+
+.groq_key
