@@ -357,3 +357,46 @@ def test_solve_and_interactive_apply_the_same_resource_switches(
     packet = json.loads(capsys.readouterr().out.splitlines()[0])
     assert packet["result"] == {"numerator": 1, "denominator": 3}
     assert packet["retrieved_sources"] == []
+
+
+@pytest.mark.parametrize("demo", ["win", "loss", "mean", "variance"])
+@pytest.mark.parametrize("knowledge", [False, True])
+def test_scripted_demo_without_tools(
+    demo: str, knowledge: bool
+) -> None:
+    from alea.agent.provider import DEMO_QUESTIONS
+
+    answer = solve(
+        DEMO_QUESTIONS[demo],
+        SETTINGS,
+        MockProvider(),
+        registry=ToolRegistry({}),
+        include_knowledge=knowledge,
+        policy="experimental",
+    )
+    assert answer.status == "unsupported"
+    assert not answer.trace
+
+
+@pytest.mark.parametrize(
+    "demo,tool",
+    [
+        ("win", "uniform_probability"),
+        ("loss", "complement_probability"),
+        ("mean", "expectation"),
+        ("variance", "variance"),
+    ],
+)
+def test_scripted_demo_with_missing_required_tool(
+    demo: str, tool: str
+) -> None:
+    from alea.agent.provider import DEMO_QUESTIONS
+
+    answer = solve(
+        DEMO_QUESTIONS[demo],
+        SETTINGS,
+        MockProvider(),
+        registry=TOOL_REGISTRY.excluding((tool,)),
+    )
+    assert answer.status == "unsupported"
+    assert not answer.trace

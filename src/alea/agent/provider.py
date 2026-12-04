@@ -152,6 +152,26 @@ class MockProvider:
                     ),
                 )
             )
+        required = {"uniform_probability"}
+        if question == LOSS:
+            required.add("complement_probability")
+        if question == MEAN:
+            required.add("expectation")
+        if question == VAR:
+            required.add("variance")
+
+        if not required.issubset(request.registry):
+            return json.dumps(
+                dict(
+                    status="unsupported",
+                    message=(
+                        "Outils requis indisponibles pour ce scénario mock."
+                        if french
+                        else "Required tools are unavailable for this mock script."
+                    ),
+                )
+            )
+
         faces, winning_faces = set(range(1, 7)), {5, 6}
         steps = [
             _step(
