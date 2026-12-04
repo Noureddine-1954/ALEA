@@ -21,15 +21,15 @@ def test_repository_config_matches_standalone_defaults(
     assert settings.model.id == ""
     assert not settings.remote.allow_network
     assert not settings.remote.allow_paid_requests
-    assert settings.rag.course_path == ROOT / "knowledge/cours.md"
-    assert settings.rag.course_path.is_file()
+    assert settings.rag.course_path == ROOT / "knowledge"
+    assert settings.rag.course_path.is_dir()
 
     # A standalone installation can use built-ins from any working directory.
     monkeypatch.chdir(tmp_path)
     standalone = load_settings(environ={})
     assert standalone.model == settings.model
     assert standalone.app == settings.app
-    assert standalone.rag.course_path == tmp_path / "knowledge/cours.md"
+    assert standalone.rag.course_path == tmp_path / "knowledge"
 
 
 def test_precedence_and_paths(tmp_path: Path) -> None:

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 316 80" role="img" aria-labelledby="title">
+  <title id="title">ALEA</title>
+  <path d="M40 8 68 24 68 56 40 72 12 56 12 24Z" fill="none" stroke="#14243A" stroke-width="3"/>
+  <path d="M12 56 40 40 40 8 M40 40 68 56" fill="none" stroke="#087F8C" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#14243A">
+    <circle cx="40" cy="8" r="4"/><circle cx="68" cy="24" r="4"/>
+    <circle cx="68" cy="56" r="4"/><circle cx="40" cy="72" r="4"/>
+    <circle cx="12" cy="56" r="4"/><circle cx="12" cy="24" r="4"/>
+  </g>
+  <circle cx="40" cy="40" r="5" fill="#087F8C"/>
+  <path fill="none" stroke="#14243A" stroke-width="6"
+        d="M94 60 112 20 130 60 M102 44h20 M149 20v40h32 M228 20h-30v40h30 M198 40h26 M247 60l18-40 18 40 M255 44h20"/>
+</svg>

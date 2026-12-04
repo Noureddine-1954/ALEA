@@ -176,6 +176,8 @@ def load_settings(
                 url.scheme not in ("http", "https")
                 or not url.hostname
                 or url.username is not None
+                or url.query
+                or url.fragment
             ):
                 raise ValueError
             # Accessing port also validates its syntax and range.
@@ -184,12 +186,14 @@ def load_settings(
             raise ConfigError(
                 "model.base_url must be an HTTP(S) URL without credentials"
             ) from None
-    if settings.model.backend == Backend.LOCAL_LLAMA and settings.model.artifact:
-        try:
-            artifact = _resolve_path(settings.model.artifact, base)
-        except ValueError as error:
-            raise ConfigError(f"model.artifact: {error}") from error
-        settings = replace(
-            settings, model=replace(settings.model, artifact=str(artifact))
-        )
-    return settings
+    model = settings.model
+    try:
+        if model.backend == Backend.LOCAL_LLAMA and model.artifact:
+            model = replace(model, artifact=str(_resolve_path(model.artifact, base)))
+        if model.prompt_path:
+            model = replace(
+                model, prompt_path=str(_resolve_path(model.prompt_path, base))
+            )
+    except ValueError as error:
+        raise ConfigError(f"Invalid model path: {error}") from error
+    return replace(settings, model=model)

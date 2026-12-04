@@ -2,13 +2,18 @@
 
 import math
 from collections.abc import Sequence
-from typing import cast
+from fractions import Fraction
+from typing import NamedTuple, cast
 
+from alea.mathematics.tooling import authorized_tool
 from alea.mathematics.validation import (
     DEFAULT_LIMITS,
+    Exact,
     MathLimitError,
+    bounded_power,
     check_count,
     check_size,
+    rational,
 )
 from alea.settings import MathSettings
 
@@ -94,6 +99,46 @@ def binomial_expansion(
     return tuple(row)
 
 
+class BinomialTerm(NamedTuple):
+    """A coefficient and the exponents of the first and second factors."""
+
+    coefficient: int
+    exponent_a: int
+    exponent_b: int
+
+
+def binomial_terms(
+    n: int, *, limits: MathSettings = DEFAULT_LIMITS
+) -> tuple[BinomialTerm, ...]:
+    """Return the formal monomials of (a+b)^n in ascending powers of b."""
+    return tuple(
+        BinomialTerm(coefficient, n - k, k)
+        for k, coefficient in enumerate(binomial_expansion(n, limits=limits))
+    )
+
+
+@authorized_tool(
+    description="Evaluate a binomial power exactly for rational factors.",
+    formula="(a+b)^n = Σ C(n,k) a^(n-k) b^k",
+    applicability="Exact rational a and b, integer n ≥ 0. Degree zero gives one.",
+    bounds=("max_count_input", "max_rational_bits"),
+    source="COMB-BINOMIAL-001",
+    example_result=Fraction(27, 8),
+    a=Fraction(1, 2),
+    b=1,
+    n=3,
+)
+def binomial_evaluate(
+    a: Exact, b: Exact, n: int, *, limits: MathSettings = DEFAULT_LIMITS
+) -> Fraction:
+    """Evaluate the binomial identity without materializing the coefficient row."""
+    check_count(n, limits)
+    left, right = rational(a, limits), rational(b, limits)
+    if n == 0:
+        return rational(1, limits)
+    return bounded_power(rational(left + right, limits), n, limits)
+
+
 def stirling_approximation(n: int, *, limits: MathSettings = DEFAULT_LIMITS) -> float:
     """Approximate n! using the leading Stirling term in the log domain."""
     check_count(n, limits)
@@ -104,3 +149,22 @@ def stirling_approximation(n: int, *, limits: MathSettings = DEFAULT_LIMITS) -> 
         return math.exp((math.log(2 * math.pi) + log_n) / 2 + n * (log_n - 1))
     except OverflowError as error:
         raise MathLimitError("Stirling approximation exceeds float range") from error
+
+
+def combination_with_repetition(
+    n: int, k: int, *, limits: MathSettings = DEFAULT_LIMITS
+) -> int:
+    """Count k unordered choices from n types with repetition (stars and bars)."""
+    check_count(n, limits)
+    check_count(k, limits)
+    if n == 0:
+        return int(k == 0)
+    # Both user inputs are already bounded. The stars-and-bars argument is derived.
+    return math.comb(n + k - 1, k)
+
+
+def multinomial_coefficient(
+    multiplicities: Sequence[int], *, limits: MathSettings = DEFAULT_LIMITS
+) -> int:
+    """Return the coefficient with exponents given by the multiplicities."""
+    return permutation_with_repetition(multiplicities, limits=limits)

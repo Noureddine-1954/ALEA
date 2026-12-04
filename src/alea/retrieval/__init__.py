@@ -1,9 +1,11 @@
 """Offline, source-grounded concept and tool retrieval."""
 
+import hashlib
 import json
 import math
 import re
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from inspect import formatannotation
 
@@ -13,17 +15,22 @@ from alea.retrieval.vocabulary import Vocabulary
 from alea.settings import RetrievalSettings
 
 
-def _tools(source_id: str) -> list[Tool]:
+def _tools(source_id: str, registry: Mapping[str, Tool] = TOOL_REGISTRY) -> list[Tool]:
     return sorted(
-        (t for t in TOOL_REGISTRY.values() if source_id in t.source_ids),
+        (t for t in registry.values() if source_id in t.source_ids),
         key=lambda t: t.id,
     )
 
 
-def coverage(settings: RetrievalSettings) -> dict[str, tuple[str, ...]]:
+def coverage(
+    settings: RetrievalSettings, registry: Mapping[str, Tool] = TOOL_REGISTRY
+) -> dict[str, tuple[str, ...]]:
     """Map every ingested concept to its implemented tools, including empty rows."""
     _, concepts = load_corpus(settings.course_path)
-    return {c.source_id: tuple(t.id for t in _tools(c.source_id)) for c in concepts}
+    return {
+        c.source_id: tuple(t.id for t in _tools(c.source_id, registry))
+        for c in concepts
+    }
 
 
 @dataclass(frozen=True)
@@ -42,11 +49,17 @@ class Candidate:
     applicability: str
 
     @classmethod
-    def from_tool(cls, tool: Tool) -> "Candidate":
+    def from_tool(
+        cls, tool: Tool, sources: tuple[str, ...] | None = None
+    ) -> "Candidate":
         return cls(
             tool.id,
             tool.version,
-            tool.source_ids,
+            tuple(
+                source
+                for source in tool.source_ids
+                if sources is None or source in sources
+            ),
             {
                 k: formatannotation(p.annotation)
                 for k, p in tool.parameter_schema.items()
@@ -63,6 +76,19 @@ class RetrievalResult:
     hits: tuple[Hit, ...]
     tools: tuple[Candidate, ...]
     context_units: int
+    available_concepts: int | None = None
+
+
+def evidence(context: RetrievalResult) -> list[dict[str, str]]:
+    return [
+        {
+            "id": hit.concept.source_id,
+            "title": hit.concept.title,
+            "verification": hit.concept.verification,
+            "excerpt": hit.concept.excerpt,
+        }
+        for hit in context.hits
+    ]
 
 
 def _units(hit: Hit | Candidate) -> int:
@@ -75,20 +101,46 @@ def _document(concept: Concept, vocabulary: Vocabulary) -> Counter[str]:
     body = [
         line
         for line in concept.excerpt.splitlines()
-        if not line.startswith(("- Source:", "- Verification:", "- Related:"))
+        if not line.startswith(
+            ("- Source:", "- Verification:", "- Related:", "- Document:", "- Page:")
+        )
     ]
-    metadata = [f"{t.id} {t.description}" for t in _tools(concept.source_id)]
-    return Counter(vocabulary.tokens(" ".join([concept.title, *body, *metadata])))
+    return Counter(vocabulary.tokens(" ".join(body)))
 
 
-def retrieve(question: str, settings: RetrievalSettings) -> RetrievalResult:
+def retrieve(
+    question: str,
+    settings: RetrievalSettings,
+    *,
+    tool_metadata_only: bool = False,
+    registry: Mapping[str, Tool] = TOOL_REGISTRY,
+    include_knowledge: bool = True,
+    excluded_sources: tuple[str, ...] = (),
+) -> RetrievalResult:
     """Rank an up-to-date corpus and pack complete records into a bounded context."""
-    fingerprint, concepts = load_corpus(settings.course_path)
+    if include_knowledge and not tool_metadata_only:
+        fingerprint, concepts = load_corpus(settings.course_path)
+    else:
+        fingerprint, concepts = hashlib.sha256(b"").hexdigest(), []
+    concepts = [c for c in concepts if c.source_id not in excluded_sources]
+    if not include_knowledge or tool_metadata_only:
+        concepts = []
     vocabulary = Vocabulary(settings.vocabulary_path)
-    terms = sorted(set(vocabulary.tokens(question)))
+    query = set(vocabulary.tokens(question))
+    # Letter-arrangement questions often express multiplicity through a word.
+    if {"letters", "words"} <= query and any(
+        len(set(word.casefold())) < len(word)
+        for word in re.findall(r"\b[^\W\d_]{3,}\b", question)
+        if word.isupper() or f'"{word}"' in question or f"«{word}»" in question
+    ):
+        query.add("multiset")
+    terms = sorted(query)
     documents = [_document(concept, vocabulary) for concept in concepts]
+    headings = [set(vocabulary.tokens(concept.title)) for concept in concepts]
+    for title, document in zip(headings, documents, strict=True):
+        document.update(title)
     lengths = [doc.total() for doc in documents]
-    average = sum(lengths) / len(documents) or 1.0
+    average = sum(lengths) / len(documents) if lengths else 1.0
     weights = {}
     for term in terms:
         frequency = sum(term in doc for doc in documents)
@@ -96,7 +148,9 @@ def retrieve(question: str, settings: RetrievalSettings) -> RetrievalResult:
             (len(documents) - frequency + 0.5) / (frequency + 0.5)
         )
     ranked = []
-    for concept, doc, length in zip(concepts, documents, lengths, strict=True):
+    for concept, doc, length, title in zip(
+        concepts, documents, lengths, headings, strict=True
+    ):
         norm = settings.bm25_k1 * (
             1 - settings.bm25_b + settings.bm25_b * length / average
         )
@@ -105,7 +159,15 @@ def retrieve(question: str, settings: RetrievalSettings) -> RetrievalResult:
             for t in terms
             if t in doc
         )
+        if settings.bm25_k1:
+            heading_score = sum(weights[t] for t in terms if t in title)
+            # A one-word query should prefer general definitions over unasked
+            # specializations, e.g. plain variance over normal variance.
+            specificity = math.sqrt(1 + len(title - query)) if len(query) == 1 else 1
+            score += settings.title_weight * heading_score / specificity
         if score > 0 and score >= settings.min_score:
+            if concept.verification == "verified":
+                score *= 1 + settings.verified_boost
             ranked.append(Hit(concept, score))
     ranked.sort(key=lambda hit: (-hit.score, hit.concept.source_id))
 
@@ -118,17 +180,46 @@ def retrieve(question: str, settings: RetrievalSettings) -> RetrievalResult:
             continue
         hits.append(hit)
         units += cost
-        for tool in _tools(hit.concept.source_id):
-            if tool.id in candidates or len(candidates) >= settings.max_candidate_tools:
-                continue
-            candidate = Candidate.from_tool(tool)
-            cost = _units(candidate)
-            if units + cost <= settings.context_token_budget:
-                candidates[tool.id] = candidate
-                units += cost
-    status = "matched" if hits else "context_limit" if ranked else "no_match"
+    query_terms = set(terms)
+    tool_rows: list[tuple[float, Tool]] = []
+    for tool in registry.values():
+        metadata = " ".join(
+            (tool.id, tool.description, tool.formula, tool.applicability)
+        )
+        tool_terms = set(vocabulary.tokens(metadata))
+        overlap = len(query_terms & tool_terms)
+        source_score = max(
+            (hit.score for hit in ranked if hit.concept.source_id in tool.source_ids),
+            default=0.0,
+        )
+        note_boost = 0.5 * source_score / (source_score + 10) if source_score else 0.0
+        score = float(overlap) + note_boost
+        if score > 0:
+            tool_rows.append((score, tool))
+    tool_rows.sort(key=lambda row: (-row[0], row[1].id))
+    tool_context_limited = False
+    for _, tool in tool_rows[: settings.max_candidate_tools]:
+        candidate = Candidate.from_tool(tool, tuple(h.concept.source_id for h in hits))
+        cost = _units(candidate)
+        if units + cost <= settings.context_token_budget:
+            candidates[tool.id] = candidate
+            units += cost
+        else:
+            tool_context_limited = True
+    status = (
+        "matched"
+        if hits
+        else "context_limit"
+        if ranked or tool_context_limited
+        else "no_match"
+    )
     if not question.strip():
         status = "empty_query"
     return RetrievalResult(
-        status, fingerprint, tuple(hits), tuple(candidates.values()), units
+        status,
+        fingerprint,
+        tuple(hits),
+        tuple(candidates.values()),
+        units,
+        len(concepts),
     )

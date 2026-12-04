@@ -1,0 +1,2 @@
+[model]
+backend = "openai_compatible"

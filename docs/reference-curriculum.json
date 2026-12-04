@@ -1,0 +1,1494 @@
+{
+  "schema_version": 1,
+  "curriculum_version": "0.1.0",
+  "status": "provisional",
+  "scope": "Local ALEA reference inventory pending authorized course reconciliation.",
+  "sources": [
+    {
+      "id": "ALEA-NOTES",
+      "path": "knowledge/supplementary/cours.md",
+      "kind": "project_authored",
+      "sha256": "98ea30b29c695c1b73e354239bdb07060038b238a45037b848de0e94936ce596"
+    },
+    {
+      "id": "ALEA-SPEC",
+      "path": "AGENTS.md",
+      "kind": "project_specification"
+    },
+    {
+      "id": "OFFICIAL-COURSE",
+      "kind": "official_course",
+      "availability": "unavailable",
+      "edition": null,
+      "locator": null
+    },
+    {
+      "id": "IFZARNE-REFERENCE",
+      "kind": "external_course_reference",
+      "availability": "unavailable",
+      "edition": "Identified 42-page reference (exact version unverified)",
+      "locator": null
+    }
+  ],
+  "chapters": [
+    {
+      "id": "COMB",
+      "title": "Combinatorics"
+    },
+    {
+      "id": "PROB",
+      "title": "Events and conditioning"
+    },
+    {
+      "id": "DISCRETE",
+      "title": "Discrete variables and laws"
+    },
+    {
+      "id": "CONTINUOUS",
+      "title": "Continuous variables and laws"
+    }
+  ],
+  "sections": [
+    {
+      "id": "COMB.counting",
+      "chapter_id": "COMB",
+      "title": "Counting and selections"
+    },
+    {
+      "id": "COMB.identities",
+      "chapter_id": "COMB",
+      "title": "Expansions and approximations"
+    },
+    {
+      "id": "PROB.events",
+      "chapter_id": "PROB",
+      "title": "Sample space and event algebra"
+    },
+    {
+      "id": "PROB.conditioning",
+      "chapter_id": "PROB",
+      "title": "Conditioning, independence and partitions"
+    },
+    {
+      "id": "DISCRETE.finite",
+      "chapter_id": "DISCRETE",
+      "title": "Finite laws and moments"
+    },
+    {
+      "id": "DISCRETE.standard",
+      "chapter_id": "DISCRETE",
+      "title": "Named discrete laws"
+    },
+    {
+      "id": "CONTINUOUS.density",
+      "chapter_id": "CONTINUOUS",
+      "title": "Density and distribution functions"
+    },
+    {
+      "id": "CONTINUOUS.standard",
+      "chapter_id": "CONTINUOUS",
+      "title": "Named continuous laws"
+    }
+  ],
+  "graphical_requirements": {
+    "counting_tree": "Rooted outcome branches with labels and branch cardinalities, bounded before expansion.",
+    "event_regions": "Sample space and event regions with explicit memberships or consistent atom masses.",
+    "contingency_table": "Labeled row and column events, joint cells, marginals and conditioning denominator.",
+    "probability_tree": "Rooted topology with conditional branch masses, path products and highlighted disjoint leaves.",
+    "pmf_bars": "Labeled support points and probability masses, with selected outcomes highlighted and omitted tail mass disclosed.",
+    "cdf_steps": "Right-continuous staircase with open and closed endpoints at jumps and labeled thresholds.",
+    "density_area": "Density on its support with selected area or tail shaded and probability reported separately from height.",
+    "cdf_curve": "Monotone CDF with support and marked endpoint values, using a bounded domain and sample grid.",
+    "moment_markers": "Mean and spread markers on the distribution's horizontal scale, with units."
+  },
+  "concepts": [
+    {
+      "id": "COMB-PRODUCT-001",
+      "section_id": "COMB.counting",
+      "title": "Principe multiplicatif",
+      "definition": "Multiply the number of choices at each successive stage.",
+      "formulas": [
+        "∏ nᵢ"
+      ],
+      "application_conditions": [
+        "Each partial choice admits the same number of options at the next stage."
+      ],
+      "dependencies": [],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-PRODUCT-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": [
+        "counting_tree"
+      ]
+    },
+    {
+      "id": "COMB-TUPLES-001",
+      "section_id": "COMB.counting",
+      "title": "Tirages ordonnés avec remise",
+      "definition": "Count ordered selections where each symbol can recur.",
+      "formulas": [
+        "n^k"
+      ],
+      "application_conditions": [
+        "Each of k positions admits the same n symbols, including repeated symbols."
+      ],
+      "dependencies": [
+        "COMB-PRODUCT-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-TUPLES-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": [
+        "counting_tree"
+      ]
+    },
+    {
+      "id": "COMB-FACTORIAL-001",
+      "section_id": "COMB.counting",
+      "title": "Permutations",
+      "definition": "Count linear orders of all distinct objects, including the empty order.",
+      "formulas": [
+        "n! = ∏ᵢ₌₁ⁿ i"
+      ],
+      "application_conditions": [
+        "Arrange all n distinct objects, n ≥ 0."
+      ],
+      "dependencies": [
+        "COMB-PRODUCT-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-FACTORIAL-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COMB-ARRANGEMENT-001",
+      "section_id": "COMB.counting",
+      "title": "Arrangements et tirages ordonnés sans remise",
+      "definition": "Count ordered selections of distinct objects.",
+      "formulas": [
+        "n!/(n-k)!"
+      ],
+      "application_conditions": [
+        "Distinct objects, order matters, 0 ≤ k ≤ n."
+      ],
+      "dependencies": [
+        "COMB-FACTORIAL-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-ARRANGEMENT-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": [
+        "counting_tree"
+      ]
+    },
+    {
+      "id": "COMB-MULTISET-001",
+      "section_id": "COMB.counting",
+      "title": "Permutations avec répétitions",
+      "definition": "Count linear orders when copies of the same type are indistinguishable.",
+      "formulas": [
+        "(Σ mᵢ)! / ∏ mᵢ!"
+      ],
+      "application_conditions": [
+        "Nonnegative multiplicities of indistinguishable objects within each group."
+      ],
+      "dependencies": [
+        "COMB-FACTORIAL-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-MULTISET-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COMB-COMBINATION-001",
+      "section_id": "COMB.counting",
+      "title": "Combinaisons et tirages sans ordre sans remise",
+      "definition": "Count subsets of a prescribed size.",
+      "formulas": [
+        "n!/[k!(n-k)!]"
+      ],
+      "application_conditions": [
+        "Distinct objects, order immaterial, 0 ≤ k ≤ n."
+      ],
+      "dependencies": [
+        "COMB-ARRANGEMENT-001",
+        "COMB-FACTORIAL-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-COMBINATION-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COMB-REPETITION-001",
+      "section_id": "COMB.counting",
+      "title": "Combinaisons avec répétition",
+      "definition": "Count unordered selections allowing repeated types.",
+      "formulas": [
+        "C(n+k−1,k)"
+      ],
+      "application_conditions": [
+        "Unordered choices with unlimited repeats. With no types only the empty choice exists."
+      ],
+      "dependencies": [
+        "COMB-COMBINATION-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-REPETITION-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COMB-POWERSET-001",
+      "section_id": "COMB.counting",
+      "title": "Ensemble des parties",
+      "definition": "Count all subsets by choosing inclusion or exclusion independently per element.",
+      "formulas": [
+        "2^n"
+      ],
+      "application_conditions": [
+        "A finite set of n distinct elements."
+      ],
+      "dependencies": [
+        "COMB-PRODUCT-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-POWERSET-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COMB-BINOMIAL-001",
+      "section_id": "COMB.identities",
+      "title": "Binôme de Newton",
+      "definition": "Expand a power of a sum of two terms using binomial coefficients.",
+      "formulas": [
+        "(a+b)^n = Σ C(n,k) a^(n-k) b^k"
+      ],
+      "application_conditions": [
+        "Integer n ≥ 0, commutative factors."
+      ],
+      "dependencies": [
+        "COMB-COMBINATION-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-BINOMIAL-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COMB-MULTINOMIAL-001",
+      "section_id": "COMB.identities",
+      "title": "Coefficient multinomial",
+      "definition": "Count assignments of positions to types with fixed multiplicities.",
+      "formulas": [
+        "(Σ mᵢ)! / ∏ mᵢ!"
+      ],
+      "application_conditions": [
+        "Multiplicities are nonnegative exponents of a multinomial term."
+      ],
+      "dependencies": [
+        "COMB-MULTISET-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-MULTINOMIAL-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COMB-STIRLING-001",
+      "section_id": "COMB.identities",
+      "title": "Approximation de Stirling",
+      "definition": "Approximate the factorial by its leading asymptotic term.",
+      "formulas": [
+        "n! ≈ √(2πn) (n/e)^n"
+      ],
+      "application_conditions": [
+        "Positive integer n; accuracy improves asymptotically as n grows."
+      ],
+      "dependencies": [
+        "COMB-FACTORIAL-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COMB-STIRLING-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "PROB-SPACE-001",
+      "section_id": "PROB.events",
+      "title": "Univers et événements",
+      "definition": "The sample space contains the possible outcomes. An event is a subset.",
+      "formulas": [
+        "A ⊆ Ω; événement certain = Ω; événement impossible = ∅"
+      ],
+      "application_conditions": [
+        "Use a common finite, nonempty universe for the audited finite setting."
+      ],
+      "dependencies": [],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-SPEC",
+        "locator": "§ 4, PROB"
+      },
+      "graphical_requirements": [
+        "event_regions"
+      ]
+    },
+    {
+      "id": "PROB-SET-OPS-001",
+      "section_id": "PROB.events",
+      "title": "Opérations sur les événements",
+      "definition": "Form the union, intersection or complement of explicit events and identify disjoint events.",
+      "formulas": [
+        "A∪B = {ω∈Ω : ω∈A or ω∈B}; A∩B = {ω∈Ω : ω∈A and ω∈B}; Aᶜ = Ω ∖ A; disjoint iff A∩B = ∅"
+      ],
+      "application_conditions": [
+        "All sets belong to the same finite universe."
+      ],
+      "dependencies": [
+        "PROB-SPACE-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-SPEC",
+        "locator": "§ 4, PROB"
+      },
+      "graphical_requirements": [
+        "event_regions"
+      ]
+    },
+    {
+      "id": "PROB-UNIFORM-001",
+      "section_id": "PROB.events",
+      "title": "Équiprobabilité",
+      "definition": "Assign equal mass to all elementary outcomes of a finite universe.",
+      "formulas": [
+        "|A|/|Ω|"
+      ],
+      "application_conditions": [
+        "Finite nonempty equiprobable universe, event A ⊆ Ω."
+      ],
+      "dependencies": [
+        "PROB-SPACE-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "PROB-UNIFORM-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "PROB-COMPLEMENT-001",
+      "section_id": "PROB.events",
+      "title": "Événement complémentaire",
+      "definition": "Compute the mass of the event where A does not occur.",
+      "formulas": [
+        "1 − P(A)"
+      ],
+      "application_conditions": [
+        "A is an event in the same probability space as its complement."
+      ],
+      "dependencies": [
+        "PROB-SPACE-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "PROB-COMPLEMENT-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": [
+        "event_regions"
+      ]
+    },
+    {
+      "id": "PROB-UNION-001",
+      "section_id": "PROB.events",
+      "title": "Union de deux événements",
+      "definition": "Compute the mass where at least one of two events occurs.",
+      "formulas": [
+        "P(A)+P(B)−P(A∩B)"
+      ],
+      "application_conditions": [
+        "Two events in one universe with a known feasible intersection."
+      ],
+      "dependencies": [
+        "PROB-SET-OPS-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "PROB-UNION-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "event_regions"
+      ]
+    },
+    {
+      "id": "PROB-INCLUSION-001",
+      "section_id": "PROB.events",
+      "title": "Inclusion-exclusion à trois événements",
+      "definition": "Compute the union mass of three events by correcting for overlaps.",
+      "formulas": [
+        "Σ P(Aᵢ)−Σ P(Aᵢ∩Aⱼ)+P(A∩B∩C)"
+      ],
+      "application_conditions": [
+        "Supply three marginals, all pairwise intersections and the triple intersection."
+      ],
+      "dependencies": [
+        "PROB-UNION-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "PROB-INCLUSION-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "event_regions"
+      ]
+    },
+    {
+      "id": "COND-CONDITIONAL-001",
+      "section_id": "PROB.conditioning",
+      "title": "Probabilité conditionnelle",
+      "definition": "Restrict the probability calculation to the conditioning event.",
+      "formulas": [
+        "P(A∩B)/P(B)"
+      ],
+      "application_conditions": [
+        "Use the joint event mass and positive mass of the conditioning event."
+      ],
+      "dependencies": [
+        "PROB-SET-OPS-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COND-CONDITIONAL-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "contingency_table"
+      ]
+    },
+    {
+      "id": "COND-INTERSECTION-001",
+      "section_id": "PROB.conditioning",
+      "title": "Intersection par conditionnement",
+      "definition": "Recover joint mass from conditional mass and the conditioning marginal.",
+      "formulas": [
+        "P(A|B)P(B)"
+      ],
+      "application_conditions": [
+        "Conditional likelihood given B and positive marginal P(B)."
+      ],
+      "dependencies": [
+        "COND-CONDITIONAL-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COND-INTERSECTION-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "contingency_table"
+      ]
+    },
+    {
+      "id": "COND-INDEPENDENCE-001",
+      "section_id": "PROB.conditioning",
+      "title": "Test d’indépendance",
+      "definition": "Test pairwise independence by comparing joint and product masses.",
+      "formulas": [
+        "P(A∩B)=P(A)P(B)"
+      ],
+      "application_conditions": [
+        "Use coherent marginals and joint mass for two events on the same space."
+      ],
+      "dependencies": [
+        "PROB-SET-OPS-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COND-INDEPENDENCE-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "contingency_table"
+      ]
+    },
+    {
+      "id": "COND-PRODUCT-001",
+      "section_id": "PROB.conditioning",
+      "title": "Intersection d’événements indépendants",
+      "definition": "Compute joint mass using established pairwise independence.",
+      "formulas": [
+        "P(A)P(B)"
+      ],
+      "application_conditions": [
+        "Event independence must be stated or justified."
+      ],
+      "dependencies": [
+        "COND-INDEPENDENCE-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COND-PRODUCT-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COND-TOTAL-001",
+      "section_id": "PROB.conditioning",
+      "title": "Probabilités totales",
+      "definition": "Average conditional event masses over an exhaustive disjoint partition.",
+      "formulas": [
+        "Σ P(Aᵢ)P(B|Aᵢ)"
+      ],
+      "application_conditions": [
+        "Use a mutually exclusive and exhaustive partition. Conditional probabilities are needed for positive-mass cells."
+      ],
+      "dependencies": [
+        "COND-INTERSECTION-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COND-TOTAL-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "COND-BAYES-001",
+      "section_id": "PROB.conditioning",
+      "title": "Théorème de Bayes",
+      "definition": "Update the probability of a partition cell after observing an event.",
+      "formulas": [
+        "P(Aᵢ)P(B|Aᵢ)/Σ P(Aⱼ)P(B|Aⱼ)"
+      ],
+      "application_conditions": [
+        "Mutually exclusive and exhaustive hypotheses. The observed event has positive mass. Zero-prior hypotheses contribute zero."
+      ],
+      "dependencies": [
+        "COND-TOTAL-001",
+        "COND-CONDITIONAL-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COND-BAYES-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "contingency_table",
+        "probability_tree"
+      ]
+    },
+    {
+      "id": "COND-PATH-001",
+      "section_id": "PROB.conditioning",
+      "title": "Chemin d’un arbre de probabilités",
+      "definition": "Multiply conditional branch probabilities along a path.",
+      "formulas": [
+        "∏ P(branch|prefix)"
+      ],
+      "application_conditions": [
+        "Use conditional branch probabilities given the earlier branches."
+      ],
+      "dependencies": [
+        "COND-INTERSECTION-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COND-PATH-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "probability_tree"
+      ]
+    },
+    {
+      "id": "COND-TREE-001",
+      "section_id": "PROB.conditioning",
+      "title": "Événement dans un arbre de probabilités",
+      "definition": "Sum masses of mutually disjoint terminal paths that form the event.",
+      "formulas": [
+        "Σ P(path)"
+      ],
+      "application_conditions": [
+        "Path events must be pairwise disjoint."
+      ],
+      "dependencies": [
+        "COND-PATH-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "COND-TREE-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "probability_tree"
+      ]
+    },
+    {
+      "id": "RV-LAW-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Construction de la loi d’une variable discrète",
+      "definition": "Construct a finite law by grouping elementary outcomes with equal values of X.",
+      "formulas": [
+        "p(x)=Σ_{ω:X(ω)=x} P({ω}); p(x)≥0; Σ_x p(x)=1"
+      ],
+      "application_conditions": [
+        "A finite outcome space with normalized masses and a real value of X for each outcome."
+      ],
+      "dependencies": [
+        "PROB-SPACE-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-SPEC",
+        "locator": "§ 4, RV; § 7"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "RV-PMF-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Masse d’une variable discrète",
+      "definition": "Read the probability mass at a single support value.",
+      "formulas": [
+        "P(X=x)"
+      ],
+      "application_conditions": [
+        "Use a normalized law. A value outside its support has zero mass."
+      ],
+      "dependencies": [
+        "RV-LAW-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "RV-PMF-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "RV-CDF-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Fonction de répartition discrète",
+      "definition": "Accumulate all masses at or below the threshold.",
+      "formulas": [
+        "Σₓᵢ≤ₓ P(X=xᵢ)"
+      ],
+      "application_conditions": [
+        "Normalized finite distribution. Include the mass at the threshold."
+      ],
+      "dependencies": [
+        "RV-PMF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "RV-CDF-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "cdf_steps"
+      ]
+    },
+    {
+      "id": "RV-INTERVAL-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Intervalle d’une variable discrète",
+      "definition": "Sum masses in an interval respecting its included endpoints.",
+      "formulas": [
+        "Σₓᵢ∈ᴵ P(X=xᵢ)"
+      ],
+      "application_conditions": [
+        "Use ordered endpoints and include a mass exactly when its support point belongs to the interval."
+      ],
+      "dependencies": [
+        "RV-PMF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "RV-INTERVAL-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": [
+        "pmf_bars",
+        "cdf_steps"
+      ]
+    },
+    {
+      "id": "RV-MOMENT-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Moment brut discret",
+      "definition": "Average the specified integer power of each support value.",
+      "formulas": [
+        "Σ xᵢʳ P(X=xᵢ)"
+      ],
+      "application_conditions": [
+        "Normalized finite distribution and integer moment order >= 0."
+      ],
+      "dependencies": [
+        "RV-LAW-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "RV-MOMENT-001",
+        "attribution": "ALEA, note M5, AGENTS.md § 4"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "RV-EXPECTATION-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Espérance discrète",
+      "definition": "Average the support values weighted by their masses.",
+      "formulas": [
+        "Σ xᵢ pᵢ"
+      ],
+      "application_conditions": [
+        "A finite support with normalized nonnegative weights."
+      ],
+      "dependencies": [
+        "RV-LAW-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "RV-EXPECTATION-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    },
+    {
+      "id": "RV-VARIANCE-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Variance discrète",
+      "definition": "Average squared deviations from the mean.",
+      "formulas": [
+        "Σ pᵢ(xᵢ − E[X])²"
+      ],
+      "application_conditions": [
+        "A finite support with normalized nonnegative weights."
+      ],
+      "dependencies": [
+        "RV-EXPECTATION-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "RV-VARIANCE-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    },
+    {
+      "id": "RV-STDDEV-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Écart type",
+      "definition": "Express dispersion in the units of the variable.",
+      "formulas": [
+        "√Var(X)"
+      ],
+      "application_conditions": [
+        "Finite, nonnegative variance."
+      ],
+      "dependencies": [
+        "RV-VARIANCE-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "RV-STDDEV-001",
+        "attribution": "ALEA, note M1, AGENTS.md §§ 4–7"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    },
+    {
+      "id": "RV-NET-GAIN-001",
+      "section_id": "DISCRETE.finite",
+      "title": "Variable aléatoire de gain net",
+      "definition": "Model each outcome by subtracting the original stake from its gross payout.",
+      "formulas": [
+        "X = paiement reçu − mise"
+      ],
+      "application_conditions": [
+        "Mise et paiement exprimés dans la même unité."
+      ],
+      "dependencies": [
+        "RV-LAW-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "RV-NET-GAIN-001",
+        "attribution": "ALEA, AGENTS.md § 7"
+      },
+      "graphical_requirements": []
+    },
+    {
+      "id": "DIST-BERNOULLI-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Loi de Bernoulli",
+      "definition": "Model the success indicator of one trial.",
+      "formulas": [
+        "P(X=1)=p, P(X=0)=1−p"
+      ],
+      "application_conditions": [
+        "Single binary trial. p is its success probability."
+      ],
+      "dependencies": [
+        "RV-PMF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-BERNOULLI-001",
+        "attribution": "ALEA, note M5, Penn State STAT 414 (external)"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "DIST-BINOMIAL-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Loi binomiale",
+      "definition": "Model the number of successes across a fixed number of independent Bernoulli trials with common p.",
+      "formulas": [
+        "C(n,k)pᵏ(1−p)ⁿ⁻ᵏ"
+      ],
+      "application_conditions": [
+        "n independent Bernoulli trials, all with success probability p."
+      ],
+      "dependencies": [
+        "DIST-BERNOULLI-001",
+        "COMB-COMBINATION-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-BINOMIAL-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "DIST-BINOMIAL-RANGE-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Intervalle binomial au moins ou au plus",
+      "definition": "Sum binomial masses over an inclusive integer interval.",
+      "formulas": [
+        "Σₗ≤ₖ≤ᵤ C(n,k)pᵏ(1−p)ⁿ⁻ᵏ"
+      ],
+      "application_conditions": [
+        "Independent trials with constant p. Integer endpoints are inclusive and clipped to [0,n]."
+      ],
+      "dependencies": [
+        "DIST-BINOMIAL-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-BINOMIAL-RANGE-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "DIST-GEOMETRIC-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Loi géométrique",
+      "definition": "Model the trial index of the first success.",
+      "formulas": [
+        "(1−p)ᵏ⁻¹p"
+      ],
+      "application_conditions": [
+        "Independent Bernoulli trials with constant 0 < p ≤ 1. Support starts at trial 1."
+      ],
+      "dependencies": [
+        "DIST-BERNOULLI-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-GEOMETRIC-001",
+        "attribution": "ALEA, note M5, Penn State STAT 414 (external)"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "DIST-GEOMETRIC-CDF-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Répartition géométrique",
+      "definition": "Compute the probability that the first success occurs by the given trial.",
+      "formulas": [
+        "1−(1−p)^max(0,k)"
+      ],
+      "application_conditions": [
+        "Independent trials with constant positive p. The first trial has index one."
+      ],
+      "dependencies": [
+        "DIST-GEOMETRIC-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-GEOMETRIC-CDF-001",
+        "attribution": "ALEA, note M5, Penn State STAT 414 (external)"
+      },
+      "graphical_requirements": [
+        "cdf_steps"
+      ]
+    },
+    {
+      "id": "DIST-HYPERGEOMETRIC-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Loi hypergéométrique",
+      "definition": "Model the number of successes in a uniform sample without replacement.",
+      "formulas": [
+        "C(S,k)C(N−S,d−k)/C(N,d)"
+      ],
+      "application_conditions": [
+        "Uniform draws without replacement from a positive finite population."
+      ],
+      "dependencies": [
+        "COMB-COMBINATION-001",
+        "RV-PMF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-HYPERGEOMETRIC-001",
+        "attribution": "ALEA, note M5, Penn State STAT 414 (external)"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "DIST-HYPERGEOMETRIC-RANGE-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Intervalle hypergéométrique au moins ou au plus",
+      "definition": "Sum hypergeometric masses over an inclusive integer interval.",
+      "formulas": [
+        "Σ C(S,k)C(N−S,d−k)/C(N,d)"
+      ],
+      "application_conditions": [
+        "Uniform sampling without replacement. Bounds include both endpoints."
+      ],
+      "dependencies": [
+        "DIST-HYPERGEOMETRIC-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-HYPERGEOMETRIC-RANGE-001",
+        "attribution": "ALEA, note M5, Penn State STAT 414 (external)"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "DIST-POISSON-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Loi de Poisson",
+      "definition": "Model a nonnegative integer count with Poisson parameter λ.",
+      "formulas": [
+        "e⁻λ λᵏ/k! for integer k≥0 and λ>0; λ=0 gives all mass at 0"
+      ],
+      "application_conditions": [
+        "Nonnegative rate for the specified exposure. k is an integer count."
+      ],
+      "dependencies": [
+        "RV-PMF-001",
+        "COMB-FACTORIAL-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-POISSON-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "DIST-POISSON-RANGE-001",
+      "section_id": "DISCRETE.standard",
+      "title": "Intervalle de Poisson au moins ou au plus",
+      "definition": "Sum Poisson masses over an inclusive integer interval or tail.",
+      "formulas": [
+        "Σ_{k∈[ℓ,u]∩ℕ} e⁻λ λᵏ/k!; P(X≥ℓ)=1−P(X≤ℓ−1)"
+      ],
+      "application_conditions": [
+        "λ ≥ 0. Bounds are integers; a right tail is unbounded above. Use the point mass at zero when λ=0."
+      ],
+      "dependencies": [
+        "DIST-POISSON-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-POISSON-RANGE-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "pmf_bars"
+      ]
+    },
+    {
+      "id": "RV-CONTINUOUS-DENSITY-001",
+      "section_id": "CONTINUOUS.density",
+      "title": "Densité et répartition continues",
+      "definition": "Describe an absolutely continuous law by a normalized density and integrate to obtain probabilities.",
+      "formulas": [
+        "f≥0; ∫ℝ f(t)dt=1; F(x)=∫_{−∞}^x f(t)dt; P(ℓ≤X≤u)=F(u)−F(ℓ); P(X=x)=0"
+      ],
+      "application_conditions": [
+        "An absolutely continuous law with integrable density, and ℓ≤u."
+      ],
+      "dependencies": [],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-SPEC",
+        "locator": "§§ 4–5, RV"
+      },
+      "graphical_requirements": [
+        "density_area",
+        "cdf_curve"
+      ]
+    },
+    {
+      "id": "DIST-UNIFORM-PDF-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Densité uniforme",
+      "definition": "Evaluate the uniform probability density.",
+      "formulas": [
+        "1/(b−a) sur [a,b]"
+      ],
+      "application_conditions": [
+        "Finite real a < b. Density is zero outside [a,b]."
+      ],
+      "dependencies": [
+        "RV-CONTINUOUS-DENSITY-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-UNIFORM-PDF-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "density_area"
+      ]
+    },
+    {
+      "id": "DIST-UNIFORM-CDF-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Répartition uniforme",
+      "definition": "Compute the uniform cumulative probability at a threshold.",
+      "formulas": [
+        "max(0,min(1,(x−a)/(b−a)))"
+      ],
+      "application_conditions": [
+        "Finite real a < b. Density is zero outside [a,b]."
+      ],
+      "dependencies": [
+        "DIST-UNIFORM-PDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-UNIFORM-CDF-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "cdf_curve"
+      ]
+    },
+    {
+      "id": "DIST-UNIFORM-INTERVAL-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Intervalle uniforme",
+      "definition": "Compute the uniform probability between two endpoints.",
+      "formulas": [
+        "P(ℓ≤X≤u) = F(u)−F(ℓ), with F(−∞)=0 and F(+∞)=1"
+      ],
+      "application_conditions": [
+        "Finite real a < b. Density is zero outside [a,b]. Ordered endpoints. Endpoint inclusion does not affect mass."
+      ],
+      "dependencies": [
+        "DIST-UNIFORM-CDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-UNIFORM-INTERVAL-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "density_area"
+      ]
+    },
+    {
+      "id": "DIST-UNIFORM-MEAN-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Espérance uniforme",
+      "definition": "Give the mean of the uniform law.",
+      "formulas": [
+        "(a+b)/2"
+      ],
+      "application_conditions": [
+        "Finite real a < b. Density is zero outside [a,b]."
+      ],
+      "dependencies": [
+        "DIST-UNIFORM-PDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-UNIFORM-MEAN-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    },
+    {
+      "id": "DIST-UNIFORM-VAR-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Variance uniforme",
+      "definition": "Give the variance of the uniform law.",
+      "formulas": [
+        "(b−a)²/12"
+      ],
+      "application_conditions": [
+        "Finite real a < b. Density is zero outside [a,b]."
+      ],
+      "dependencies": [
+        "DIST-UNIFORM-MEAN-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-UNIFORM-VAR-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    },
+    {
+      "id": "DIST-EXP-PDF-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Densité exponentielle",
+      "definition": "Evaluate the exponential probability density.",
+      "formulas": [
+        "λe⁻λˣ pour x≥0"
+      ],
+      "application_conditions": [
+        "Rate λ > 0. Density and CDF are zero for x < 0."
+      ],
+      "dependencies": [
+        "RV-CONTINUOUS-DENSITY-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-EXP-PDF-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "density_area"
+      ]
+    },
+    {
+      "id": "DIST-EXP-CDF-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Répartition exponentielle",
+      "definition": "Compute the exponential cumulative probability at a threshold.",
+      "formulas": [
+        "1−e⁻λˣ pour x≥0"
+      ],
+      "application_conditions": [
+        "Rate λ > 0. Density and CDF are zero for x < 0."
+      ],
+      "dependencies": [
+        "DIST-EXP-PDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-EXP-CDF-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "cdf_curve"
+      ]
+    },
+    {
+      "id": "DIST-EXP-INTERVAL-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Intervalle exponentielle",
+      "definition": "Compute the exponential probability between two endpoints.",
+      "formulas": [
+        "P(ℓ≤X≤u) = F(u)−F(ℓ), with F(−∞)=0 and F(+∞)=1"
+      ],
+      "application_conditions": [
+        "Rate λ > 0. Density and CDF are zero for x < 0. Ordered endpoints. Endpoint inclusion does not affect mass."
+      ],
+      "dependencies": [
+        "DIST-EXP-CDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-EXP-INTERVAL-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "density_area"
+      ]
+    },
+    {
+      "id": "DIST-EXP-MEAN-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Espérance exponentielle",
+      "definition": "Give the mean of the exponential law.",
+      "formulas": [
+        "1/λ"
+      ],
+      "application_conditions": [
+        "Rate λ > 0. Density and CDF are zero for x < 0."
+      ],
+      "dependencies": [
+        "DIST-EXP-PDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-EXP-MEAN-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    },
+    {
+      "id": "DIST-EXP-VAR-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Variance exponentielle",
+      "definition": "Give the variance of the exponential law.",
+      "formulas": [
+        "1/λ²"
+      ],
+      "application_conditions": [
+        "Rate λ > 0. Density and CDF are zero for x < 0."
+      ],
+      "dependencies": [
+        "DIST-EXP-MEAN-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-EXP-VAR-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    },
+    {
+      "id": "DIST-NORMAL-PDF-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Densité normale",
+      "definition": "Evaluate the normal probability density.",
+      "formulas": [
+        "e⁻ᶻ²/²/(σ√(2π)), z=(x−μ)/σ"
+      ],
+      "application_conditions": [
+        "Real location μ and standard deviation σ > 0; support ℝ."
+      ],
+      "dependencies": [
+        "RV-CONTINUOUS-DENSITY-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-NORMAL-PDF-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "density_area"
+      ]
+    },
+    {
+      "id": "DIST-NORMAL-CDF-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Répartition normale",
+      "definition": "Compute the normal cumulative probability at a threshold.",
+      "formulas": [
+        "Φ((x−μ)/σ)"
+      ],
+      "application_conditions": [
+        "Real location μ and standard deviation σ > 0; support ℝ."
+      ],
+      "dependencies": [
+        "DIST-NORMAL-PDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-NORMAL-CDF-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "cdf_curve"
+      ]
+    },
+    {
+      "id": "DIST-NORMAL-INTERVAL-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Intervalle normale",
+      "definition": "Compute the normal probability between two endpoints.",
+      "formulas": [
+        "P(ℓ≤X≤u) = F(u)−F(ℓ), with F(−∞)=0 and F(+∞)=1"
+      ],
+      "application_conditions": [
+        "Real location μ and standard deviation σ > 0; support ℝ. Ordered endpoints. Endpoint inclusion does not affect mass."
+      ],
+      "dependencies": [
+        "DIST-NORMAL-CDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-NORMAL-INTERVAL-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "density_area"
+      ]
+    },
+    {
+      "id": "DIST-NORMAL-MEAN-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Espérance normale",
+      "definition": "Give the mean of the normal law.",
+      "formulas": [
+        "μ"
+      ],
+      "application_conditions": [
+        "Real location μ and standard deviation σ > 0; support ℝ."
+      ],
+      "dependencies": [
+        "DIST-NORMAL-PDF-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-NORMAL-MEAN-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    },
+    {
+      "id": "DIST-NORMAL-VAR-001",
+      "section_id": "CONTINUOUS.standard",
+      "title": "Variance normale",
+      "definition": "Give the variance of the normal law.",
+      "formulas": [
+        "σ²"
+      ],
+      "application_conditions": [
+        "Real location μ and standard deviation σ > 0; support ℝ."
+      ],
+      "dependencies": [
+        "DIST-NORMAL-MEAN-001"
+      ],
+      "course_references": [],
+      "provisional_basis": {
+        "source": "ALEA-NOTES",
+        "locator": "DIST-NORMAL-VAR-001",
+        "attribution": "ALEA, note M5, NIST/SEMATECH e-Handbook § 1.3.6.6 (external)"
+      },
+      "graphical_requirements": [
+        "moment_markers"
+      ]
+    }
+  ]
+}

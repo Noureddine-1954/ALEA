@@ -59,8 +59,8 @@ def test_malformed_course(document: str) -> None:
 
 def test_multifile_freshness_ties_and_unregistered_tools(tmp_path: Path) -> None:
     settings = replace(RAG, course_path=tmp_path)
-    with pytest.raises(ValueError, match="No concept"):
-        retrieve("sujet", settings)
+    empty = retrieve("sujet", settings)
+    assert empty.hits == () and empty.corpus_fingerprint
     chapter = tmp_path / "chapter"
     chapter.mkdir()
     second = chapter / "two.md"
@@ -128,9 +128,9 @@ def test_custom_vocabulary(tmp_path: Path) -> None:
 )
 def test_contrastive_first_tool(query: str, tool: str) -> None:
     result = retrieve(query, replace(RAG, top_k=1))
-    (candidate,) = result.tools
+    candidate = result.tools[0]
     assert candidate.id == tool
-    assert candidate.source_ids == (result.hits[0].concept.source_id,)
+    assert set(candidate.source_ids) <= {hit.concept.source_id for hit in result.hits}
     assert candidate.parameters.keys() == TOOL_REGISTRY[tool].parameter_schema.keys()
     assert candidate.returns and candidate.version == TOOL_REGISTRY[tool].version
 

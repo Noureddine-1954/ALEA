@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "dataset_version": "1.0.0",
+  "curriculum_version": "0.1.0",
+  "curriculum_sha256": "52676edcdbfc9e1ae630fd8de24e122715c00ce09faa7491706b9d752952200f",
+  "files": {
+    "questions-development.jsonl": {
+      "sha256": "8bf89f35de8c878238feddfc1478be72c459de0ec7b89b1cb766943dbaac9d67",
+      "rows": 134
+    },
+    "keys-development.jsonl": {
+      "sha256": "67e4e779be4c13786f55bcb054f37816979a21ba220117c522dc7a565c343c5c",
+      "rows": 134
+    },
+    "questions-held-out.jsonl": {
+      "sha256": "a8d26cbc297256ebebd3497e218271561b31579f16ee8caad104bc329694c624",
+      "rows": 94
+    },
+    "keys-held-out.jsonl": {
+      "sha256": "a05f068ced00583f894cd65e95af85069f5c9aeea7979b72a66edf427279e1ac",
+      "rows": 94
+    }
+  },
+  "counts": {
+    "core": 204,
+    "variants": 8,
+    "challenge": 16,
+    "families": 56
+  },
+  "source": "Original authored exercises and analytical derivations; no provider calls."
+}

@@ -6,6 +6,7 @@ from decimal import Context, Decimal, localcontext
 from fractions import Fraction
 
 from alea.agent import Answer, Citation
+from alea.settings import Language
 
 
 def _fraction(value: object) -> dict[str, int]:
@@ -15,23 +16,53 @@ def _fraction(value: object) -> dict[str, int]:
 
 
 def _citation(source: Citation) -> str:
+    location = f" · {source.document} · p. {source.page}" if source.document else ""
     return (
         f"{source.source_id} · {source.file} · "
-        f"{source.provenance} [{source.verification}]"
+        f"{source.provenance}{location} [{source.verification}]"
     )
 
 
-def render(answer: Answer, *, structured: bool) -> str:
+def render(
+    answer: Answer,
+    *,
+    structured: bool,
+    language: Language = Language.FR,
+    trace: bool = True,
+) -> str:
+    french = language == Language.FR
+    citations = (
+        list(
+            dict.fromkeys(
+                [
+                    row.source
+                    for row in answer.trace
+                    if row.attempt == answer.attempts and row.verified and row.source
+                ]
+                + list(answer.direct_sources)
+            )
+        )
+        if answer.status == "solved"
+        else []
+    )
     data = asdict(answer)
+    data["citations"] = [asdict(source) for source in citations]
+    if not trace:
+        data.pop("trace")
+        data.pop("corrections")
     label = (
-        "Mock — démonstration scénarisée"
+        ("Mock — démonstration scénarisée" if french else "Mock — scripted demo")
         if answer.provider == "mock"
+        else f"{answer.provider} · {answer.model}"
+        if answer.model
         else answer.provider
     )
     data["scripted"] = answer.provider == "mock"
     data["verification"] = {
         "calculation": (
-            "passed"
+            "unverified"
+            if answer.direct
+            else "passed"
             if answer.status == "solved"
             else "failed"
             if answer.status == "internal_error"
@@ -40,6 +71,12 @@ def render(answer: Answer, *, structured: bool) -> str:
         "interpretation": "unverified",
     }
     value = answer.result
+    approximate_final = isinstance(value, float) or any(
+        row.attempt == answer.attempts
+        and row.step == answer.answer_ref
+        and row.approximate_inputs
+        for row in answer.trace
+    )
     approximation = ""
     if isinstance(value, Fraction):
         with localcontext(Context(prec=10)):
@@ -50,36 +87,85 @@ def render(answer: Answer, *, structured: bool) -> str:
                 data["percentage"] = str(100 * decimal)
                 approximation += f", ≈ {100 * decimal} %"
             approximation += ")"
+    data["result_precision"] = (
+        "approximate" if approximate_final else "exact" if value is not None else None
+    )
+    if isinstance(value, float) and answer.probability:
+        data["percentage"] = str(100 * value)
+        approximation = f" (≈ {100 * value:.10g} %)"
     if structured:
+        data["solution"] = json.loads(answer.solution().dumps())
         return json.dumps(data, ensure_ascii=False, default=_fraction, allow_nan=False)
+    status = {
+        "solved": ("Résolu", "Solved"),
+        "unsupported": ("Hors périmètre", "Unsupported"),
+        "needs_clarification": ("Précision requise", "Clarification needed"),
+        "backend_unavailable": ("Fournisseur indisponible", "Provider unavailable"),
+        "resource_limit": ("Limite de ressources", "Resource limit"),
+        "internal_error": ("Erreur de calcul", "Calculation error"),
+        "validation_failed": ("Échec de validation", "Validation failed"),
+    }[answer.status][0 if french else 1]
+    assumption = "Hypothèse" if french else "Assumption"
     lines = [
         label,
         answer.question,
-        answer.status,
-        *(f"Hypothèse : {a}" for a in answer.assumptions),
+        status,
+        *(f"{assumption} · {a}" for a in answer.assumptions),
     ]
+    if answer.direct:
+        lines.append(
+            "Réponse directe du modèle : aucun calcul déterministe n’a été exécuté."
+            if french
+            else "Direct model response: no deterministic calculation was executed."
+        )
+    if answer.target:
+        target = "Événement ou quantité" if french else "Event or quantity"
+        lines.append(f"{target} · {answer.target}")
     if answer.modeling_source:
-        lines.append(f"Énoncé : « {answer.evidence} »")
-        lines.append(f"Modélisation : {_citation(answer.modeling_source)}")
-    for row in answer.trace:
+        evidence = "Énoncé" if french else "Question evidence"
+        modeling = "Modélisation" if french else "Modeling"
+        lines.append(f"{evidence} · {answer.evidence}")
+        lines.append(f"{modeling} · {_citation(answer.modeling_source)}")
+    if not trace or answer.direct:
+        lines.extend(_citation(source) for source in citations)
+    for row in answer.trace if trace else ():
         args = (
             json.dumps(row.arguments, default=_fraction)
             if row.arguments is not None
             else ""
         )
+        operator = (
+            "≈" if isinstance(row.result, float) or row.approximate_inputs else "="
+        )
         lines.append(
             f"[{row.attempt}] {row.step} · {row.tool} {args} · "
-            f"{row.formula} = {row.error or row.result}"
+            f"{row.formula} {operator} {row.error or row.result}"
         )
-        lines.append(f"  {_citation(row.source)}")
+        if row.source is not None:
+            lines.append(f"  {_citation(row.source)}")
         if row.references:
             lines.append(
                 "  "
-                + ", ".join(f"{path} ← {step}" for path, step in row.references.items())
+                + ", ".join(
+                    f"{path} ← {row.reference_details.get(path, step)}"
+                    for path, step in row.references.items()
+                )
             )
     if value is not None:
-        lines.append("Contrôles numériques validés. Interprétation non vérifiée.")
-        lines.append(f"Résultat ({answer.answer_ref}) = {value}{approximation}")
+        lines.append(
+            "Contrôles numériques validés. Interprétation non vérifiée."
+            if french
+            else "Numerical checks passed. Interpretation is unverified."
+        )
+        result = "Résultat" if french else "Result"
+        operator = "≈" if approximate_final else "="
+        unit = f" {answer.unit}" if answer.unit else ""
+        lines.append(
+            f"{result} ({answer.answer_ref}) {operator} {value}{unit}{approximation}"
+        )
     if answer.message:
         lines.append(answer.message)
-    return "\n".join(lines)
+    output = "\n".join(lines)
+    return "".join(
+        c if c in "\n\t" or c.isprintable() else f"\\u{ord(c):04x}" for c in output
+    )

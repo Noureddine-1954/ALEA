@@ -1,0 +1,244 @@
+"""Test Chat Completions without opening any sockets."""
+
+import json
+from dataclasses import replace
+from io import StringIO
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+from alea.agent import solve
+from alea.agent.provider import BIASED, LOSS, WIN
+from alea.cli import main
+from alea.config import load_settings
+from alea.settings import Settings
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL = load_settings(ROOT / "config/default.toml", profile="local", environ={})
+REMOTE = load_settings(
+    ROOT / "config/default.toml",
+    profile="remote",
+    environ={"ALEA_MODEL__SEND_SEED": "false"},
+    overrides={
+        "model.id": "served-model",
+        "model.base_url": "https://model.example/v1",
+        "remote.allow_network": "true",
+        "model.billable": "false",
+    },
+)
+PLAN = {
+    "status": "ready",
+    "assumptions": [],
+    "steps": [
+        {
+            "id": "win",
+            "tool": "uniform_probability",
+            "source": "PROB-UNIFORM-001",
+            "args": {"favorable": 2, "total": 6},
+        },
+        {
+            "id": "lose",
+            "tool": "complement_probability",
+            "source": "PROB-COMPLEMENT-001",
+            "args": {"p": {"ref": "win"}},
+        },
+    ],
+    "answer_ref": "lose",
+}
+
+
+def response(content: str, finish: str = "stop", status: int = 200) -> MagicMock:
+    packet = {"choices": [{"finish_reason": finish, "message": {"content": content}}]}
+    http = MagicMock()
+    http.status = status
+    http.__enter__.return_value = http
+    http.read1.side_effect = [json.dumps(packet).encode(), b""]
+    return http
+
+
+def mock_connection(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, *responses: MagicMock
+) -> MagicMock:
+    factory = MagicMock()
+    factory.return_value.getresponse.side_effect = responses
+    transport = (
+        "HTTPSConnection"
+        if settings.model.base_url.startswith("https")
+        else ("HTTPConnection")
+    )
+    monkeypatch.setattr(f"alea.agent.http_provider.http.client.{transport}", factory)
+    return factory
+
+
+@pytest.mark.parametrize("settings", [LOCAL, REMOTE], ids=["local", "remote"])
+def test_http_plan(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    local = settings is LOCAL
+    content = json.dumps({"plan": PLAN} if local else PLAN)
+    factory = mock_connection(monkeypatch, settings, response(content))
+    monkeypatch.setenv(settings.model.api_key_env, "test-token")
+    answer = solve(LOSS, settings)
+    assert answer.status == "solved"
+    assert str(answer.result) == "2/3"
+    assert str(answer.trace[-1].arguments) == "{'p': Fraction(1, 3)}"
+    sent = factory.return_value.request.call_args
+    assert sent.args == ("POST", "/v1/chat/completions")
+    assert sent.kwargs["headers"]["Authorization"] == "Bearer test-token"
+    packet = json.loads(sent.kwargs["body"])
+    assert packet["model"] == settings.model.id
+    assert packet["max_tokens"] == settings.model.max_output_tokens
+    assert "seed" in packet if local else "seed" not in packet
+    if local:
+        schema = packet["response_format"]["json_schema"]
+        assert schema["strict"]
+        assert schema["schema"]["required"] == ["plan"]
+        assert packet["chat_template_kwargs"] == {"enable_thinking": False}
+    else:
+        assert "response_format" not in packet and "chat_template_kwargs" not in packet
+    assert "test-token" not in str(answer)
+
+
+def test_corrects_truncation_and_invalid_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    factory = mock_connection(
+        monkeypatch,
+        REMOTE,
+        response('{"status"', finish="length"),
+        response('{"status":"ready","steps":[]}'),
+        response(json.dumps(PLAN)),
+    )
+    answer = solve(LOSS, REMOTE)
+    assert answer.status == "solved" and answer.attempts == 3
+    assert "truncated" in answer.corrections[0]
+    request = factory.return_value.request.call_args_list[2]
+    context = json.loads(json.loads(request.kwargs["body"])["messages"][1]["content"])
+    assert context["correction"]["feedback"].startswith("structure:")
+    assert context["correction"]["previous_response"] == '{"status":"ready","steps":[]}'
+
+
+def test_exhausts_retry_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = replace(REMOTE, agent=replace(REMOTE.agent, max_retries=1))
+    factory = mock_connection(
+        monkeypatch, settings, response("broken"), response("still broken")
+    )
+    answer = solve(LOSS, settings)
+    assert answer.status == "validation_failed" and len(answer.corrections) == 2
+    assert not answer.trace and factory.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        (401, "authentication"),
+        (403, "authentication"),
+        (400, "structured-output support"),
+        (302, "HTTP 302"),
+    ],
+)
+def test_http_failures(
+    status: int, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = mock_connection(monkeypatch, LOCAL, response("secret", status=status))
+    answer = solve(WIN, LOCAL)
+    assert answer.status == "backend_unavailable"
+    assert message in answer.message and "secret" not in answer.message
+    assert factory.call_count == 1
+    factory.return_value.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        (TimeoutError("secret"), "timed out"),
+        (ConnectionRefusedError("secret"), "connection failed"),
+    ],
+)
+def test_transport_errors(
+    failure: OSError, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = mock_connection(monkeypatch, REMOTE)
+    factory.return_value.request.side_effect = failure
+    answer = solve(WIN, REMOTE)
+    assert answer.status == "backend_unavailable"
+    assert message in answer.message and "secret" not in answer.message
+    assert factory.call_count == 1
+
+
+def test_remote_permissions_and_offline_mock(monkeypatch: pytest.MonkeyPatch) -> None:
+    factory = mock_connection(monkeypatch, REMOTE)
+    paid = replace(REMOTE, model=replace(REMOTE.model, billable=True))
+    offline = replace(REMOTE, remote=replace(REMOTE.remote, allow_network=False))
+    assert "allow_paid_requests" in solve(WIN, paid).message
+    assert "allow_network" in solve(WIN, offline).message
+    assert solve(WIN, load_settings(environ={})).status == "solved"
+    factory.assert_not_called()
+
+
+def test_cli_session(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.stdin", StringIO(f"{BIASED}\n{WIN}\n/quit\n{WIN}\n"))
+    assert main(["interactive", "--format", "json"]) == 0
+    out = capsys.readouterr()
+    rows = [json.loads(line) for line in out.out.splitlines()]
+    assert [row["status"] for row in rows] == ["needs_clarification", "solved"]
+    assert rows[1]["citations"] and "trace" not in rows[1]
+    assert not out.err
+
+
+def test_cli_english_and_interruption(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        main(
+            [
+                "solve",
+                "--demo",
+                "arrangements",
+                "--no-trace",
+                "--set",
+                "app.language",
+                "en",
+            ]
+        )
+        == 0
+    )
+    result = capsys.readouterr().out
+    assert "Result (count) = 336" in result and "COMB-ARRANGEMENT-001" in result
+    interrupted = MagicMock()
+    interrupted.isatty.return_value = True
+    interrupted.readline.side_effect = KeyboardInterrupt
+    monkeypatch.setattr("sys.stdin", interrupted)
+    assert main([]) == 130
+    assert "ALEA" in capsys.readouterr().err
+
+
+def test_profile_overrides(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    config.write_text('[model]\nprompt_path = "prompts/custom.txt"\n')
+    settings = load_settings(
+        config,
+        environ={"ALEA_MODEL__STRUCTURED_OUTPUT": "json_object"},
+        overrides={"model.send_seed": "true", "model.request_timeout_seconds": "9"},
+    )
+    assert settings.model.prompt_path == str(tmp_path / "prompts/custom.txt")
+    assert settings.model.structured_output == "json_object"
+    assert settings.model.send_seed and settings.model.request_timeout_seconds == 9
+
+
+def test_json_object_mode_and_response_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    from alea.settings import StructuredOutput
+
+    settings = replace(
+        REMOTE,
+        model=replace(REMOTE.model, structured_output=StructuredOutput.JSON_OBJECT),
+    )
+    factory = mock_connection(monkeypatch, settings, response(json.dumps(PLAN)))
+    assert solve(LOSS, settings).status == "solved"
+    payload = json.loads(factory.return_value.request.call_args.kwargs["body"])
+    assert payload["response_format"] == {"type": "json_object"}
+    limited = replace(
+        settings, model=replace(settings.model, max_http_response_bytes=8)
+    )
+    mock_connection(monkeypatch, limited, response(json.dumps(PLAN)))
+    answer = solve(LOSS, limited)
+    assert answer.status == "resource_limit" and not answer.trace

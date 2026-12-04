@@ -23,3 +23,5 @@ kaggle.json
 *.gguf
 *.safetensors
 /knowledge/private/
+/knowledge/sources/*
+!/knowledge/sources/.gitkeep

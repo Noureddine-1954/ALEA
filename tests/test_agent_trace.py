@@ -14,8 +14,10 @@ from alea.agent.provider import LOSS, VAR, WIN, MockProvider, Request
 from alea.agent.render import render
 from alea.cli import main
 from alea.config import load_settings
-from alea.registry import TOOL_REGISTRY
+from alea.mathematics import combinatorics
+from alea.registry import TOOL_REGISTRY, ToolRegistry, discover_authorized_tools
 from alea.retrieval.corpus import load_corpus
+from alea.solution import Quantity, Rational, Solution
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS = load_settings(ROOT / "config/default.toml", environ={})
@@ -38,6 +40,42 @@ def plan(*steps: dict[str, object], **extra: object) -> str:
 
 
 class AgentTraceTests(TestCase):
+    def test_discovered_binomial_tool_composes_and_serializes_without_rag(self) -> None:
+        discovered = discover_authorized_tools((combinatorics,))
+        tool = discovered["binomial_evaluate"]
+        self.assertIs(tool.function, combinatorics.binomial_evaluate)
+        self.assertIs(tool.function, TOOL_REGISTRY[tool.id].function)
+        self.assertEqual(tool.source_ids, ("COMB-BINOMIAL-001",))
+        registry = ToolRegistry(
+            {tool.id: tool, "factorial": TOOL_REGISTRY["factorial"]}
+        )
+        raw = plan(
+            dict(id="degree", tool="factorial", args={"n": 2}),
+            dict(
+                id="evaluate",
+                tool=tool.id,
+                args={
+                    "a": {"numerator": -3, "denominator": 4},
+                    "b": 1,
+                    "n": {"ref": "degree"},
+                },
+            ),
+        )
+        answer = solve(
+            "Evaluate an exact rational binomial power after finding a factorial.",
+            SETTINGS,
+            MockProvider((raw,)),
+            registry=registry,
+            include_knowledge=False,
+        )
+        solution = Solution.loads(answer.solution().dumps())
+        self.assertEqual(solution.result, Quantity("scalar", Rational(1, 16)))
+        self.assertEqual(solution.verification, "calculation_checked")
+        self.assertIn("COMB-BINOMIAL-001", solution.concepts)
+        self.assertEqual(solution.citations, ())
+        self.assertEqual(solution.steps[-1].dependencies, ("degree",))
+        self.assertEqual(solution.steps[-1].version, tool.version)
+
     def test_modeling_citation_and_nested_dependencies(self) -> None:
         for detailed in (True, False):
             with self.subTest(detailed=detailed):
@@ -93,17 +131,19 @@ class AgentTraceTests(TestCase):
         p = {"numerator": numerator, "denominator": denominator}
         other = step("other", "complement_probability", p=p)
         mean = step("mean", "expectation", distribution=[[1, p], [0, {"ref": "other"}]])
+        other.pop("source")
+        mean.pop("source")
         question = "probabilité complémentaire et espérance"
         answer = solve(question, SETTINGS, MockProvider((plan(other, mean),)))
         self.assertEqual(answer.result, Fraction(numerator, denominator))
         self.assertEqual(json.loads(render(answer, structured=True))["result"], p)
 
-    def test_insufficient_retrieval_abstains_before_tool_execution(self) -> None:
+    def test_tool_selection_is_independent_of_retrieval(self) -> None:
         settings = replace(SETTINGS, rag=replace(SETTINGS.rag, top_k=1))
         answer = solve(WIN, settings)
-        self.assertEqual(answer.status, "unsupported")
+        self.assertEqual(answer.status, "solved")
         self.assertEqual(answer.attempts, 1)
-        self.assertFalse(answer.trace)
+        self.assertTrue(answer.trace)
 
     def test_provider_timeout_is_terminal(self) -> None:
         class Unavailable(MockProvider):

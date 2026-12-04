@@ -1,0 +1,134 @@
+{"id":"REF-studio","language":"en","question":"A studio offers 3 microphones, 4 stands and 2 cables. Every triple is compatible. How many equipment kits use one of each?"}
+{"id":"REF-branch-count","language":"fr","question":"Un arbre choisit d’abord L ou R. Sous L figurent deux terminaux nommés a,b, sous R trois terminaux nommés a,b,c. Donnez les feuilles comme chemins et leur nombre."}
+{"id":"REF-inverse-product","language":"en","question":"Every display uses one of 9 frames and one background. There are 63 displays and every pair is allowed. How many backgrounds are there?"}
+{"id":"REF-product-rule","language":"fr","question":"Pourquoi le produit de deux nombres de choix est-il justifié quand chaque premier choix admet exactement le même nombre de suites, même si les suites permises diffèrent ?"}
+{"id":"REF-precedence","language":"fr","question":"Six dossiers distincts sont rangés en ligne. Dans combien d’ordres le dossier A précède-t-il le dossier B ?"}
+{"id":"REF-adjacent-block","language":"en","question":"Seven distinct musicians stand in a row. How many orders place the pianist and drummer next to each other?"}
+{"id":"REF-forbidden-neighbor","language":"fr","question":"Cinq photos distinctes sont alignées. Combien d’ordres tiennent les photos A et B non adjacentes ?"}
+{"id":"REF-ends-fixed","language":"en","question":"A row of eight distinct books has the atlas fixed at the left end and the dictionary at the right end. How many orders remain?"}
+{"id":"REF-podium","language":"en","question":"With 9 finalists and no ties, identify the counting model for awarding gold, silver and bronze, and give the number of podiums."}
+{"id":"REF-reserved-role","language":"fr","question":"Parmi huit personnes dont Alice, on choisit un président, un secrétaire et un trésorier distincts. Alice ne peut être que trésorière ou absente. Combien de bureaux possibles ?"}
+{"id":"REF-empty-selection","language":"en","question":"How many injective assignments are there from zero task slots to a pool of five workers?"}
+{"id":"REF-injective-impossible","language":"fr","question":"Peut-on attribuer cinq rôles distincts à quatre personnes si chacun occupe au plus un rôle ? Donnez le nombre d’attributions."}
+{"id":"REF-committee-pool","language":"en","question":"Choose four delegates from five technicians and six designers. How many committees contain exactly two technicians?"}
+{"id":"REF-committee-required","language":"fr","question":"Un jury de trois est choisi parmi huit personnes. Deux personnes désignées ne doivent jamais siéger ensemble. Combien de jurys sont admis ?"}
+{"id":"REF-pair-vs-order","language":"fr","question":"Pourquoi une sélection non ordonnée de deux personnes distinctes parmi n est-elle comptée par n(n−1)/2 ?"}
+{"id":"REF-complement-bijection","language":"en","question":"Give a bijective proof that choosing 4 seats from a set of 11 has the same count as choosing 7."}
+{"id":"REF-forced-subsets","language":"en","question":"How many subsets of a nine-element set contain two fixed elements and omit one other fixed element?"}
+{"id":"REF-parity-subsets","language":"fr","question":"Donnez une bijection entre les parties de cardinal pair et celles de cardinal impair d’un ensemble fini non vide."}
+{"id":"REF-exclusive-subsets","language":"en","question":"A seven-element set contains distinct a and b. How many subsets contain exactly one of a,b?"}
+{"id":"REF-signed-coeff","language":"fr","question":"Quel est le coefficient de x³ dans (2−x)^5 ?"}
+{"id":"REF-alternating-sum","language":"en","question":"Explain why the alternating sum of the binomial coefficients in row 9 is zero."}
+{"id":"REF-coefficient-convolution","language":"fr","question":"Trouvez le coefficient de x^4 dans (1+x)^3(1+x)^5 en regroupant d’abord les facteurs."}
+{"id":"REF-stirling-rel","language":"fr","question":"Que signifie asymptotiquement n! ~ √(2πn)(n/e)^n en termes d’erreur relative ?"}
+{"id":"REF-stirling-ratio","language":"en","question":"Use the leading Stirling approximations to simplify (2n)!/(n!)² as n tends to infinity."}
+{"id":"REF-stirling-factor","language":"fr","question":"Quel terme multiplicatif manque à (n/e)^n pour obtenir l’approximation principale de Stirling, et que devient ce terme quand n croît ?"}
+{"id":"REF-spinner-space","language":"en","question":"A spinner lands on exactly one of N, E or W, then a lamp is either lit or dark. Specify the sample space if every combination is possible."}
+{"id":"REF-impossible-event","language":"fr","question":"Pour un tirage parmi des cartes uniquement rouges ou bleues, représentez « obtenir une carte verte » et « obtenir une carte rouge ou bleue » comme événements."}
+{"id":"REF-weights-vs-labels","language":"en","question":"A bag holds two separately labeled amber beads and one blue bead. One bead is drawn uniformly. Is {amber, blue} an equiprobable sample space for the recorded color?"}
+{"id":"REF-tile-product","language":"en","question":"Pick one numbered tile uniformly from {1,2,3,4} and independently one from {1,2,3,4,5}. What is the probability their product is 6?"}
+{"id":"REF-lattice-border","language":"fr","question":"Un point est tiré uniformément parmi les points entiers du carré [0,4]×[0,4]. Quelle est la probabilité d’être sur le bord ?"}
+{"id":"REF-fairness-check","language":"en","question":"When is dividing the number of favorable outcomes by the number of possible outcomes valid on a nonempty finite space?"}
+{"id":"REF-domino","language":"fr","question":"Parmi les dominos non orientés (i,j) avec 0≤i≤j≤4, un domino est uniforme. Quelle est la probabilité d’un double ?"}
+{"id":"REF-no-reset","language":"en","question":"The probability that a controller resets at least once this week is 7/30. What is the probability that it never resets?"}
+{"id":"REF-all-pass","language":"fr","question":"Un paquet contient trois circuits indépendants. Chacun réussit le test avec probabilité 4/5. Quelle est la probabilité qu’au moins un échoue ?"}
+{"id":"REF-complement-sure","language":"en","question":"Find the probability of the complement of the sure event, and name that complement."}
+{"id":"REF-multiples-three","language":"en","question":"An integer is uniform from 1 through 60. What is the probability it is divisible by at least one of 4, 6 or 10?"}
+{"id":"REF-two-of-three","language":"fr","question":"Les intersections AB, AC et BC comptent 12, 9 et 8 objets, dont 3 communs aux trois. Combien appartiennent exactement à deux ensembles ?"}
+{"id":"REF-triple-proof","language":"en","question":"Using an outcome that belongs to k of three events, explain why the triple intersection is added back in the three-event union formula."}
+{"id":"REF-independence-table","language":"en","question":"A 2×2 table has rows (6,3) and (4,2). Are the row and column labels independent for a uniformly selected entry from the counted population?"}
+{"id":"REF-exclusion-vs-independence","language":"fr","question":"Deux événements incompatibles ont chacun une probabilité non nulle. Peuvent-ils être indépendants ?"}
+{"id":"REF-null-independent","language":"en","question":"Is the impossible event independent of every event under the product definition of independence?"}
+{"id":"REF-different-components","language":"fr","question":"Deux composants indépendants survivent avec des probabilités 7/8 et 2/3. Quelle est la probabilité que les deux survivent ?"}
+{"id":"REF-independent-complement","language":"en","question":"Two independent alarms fire with probabilities 1/10 and 1/6. What is the chance the first fires and the second remains silent?"}
+{"id":"REF-inverse-independent-product","language":"fr","question":"A et B sont indépendants. P(A)=3/8 et P(A∩B)=1/16. Déduisez P(B)."}
+{"id":"REF-mixture-count","language":"en","question":"A scheduler routes 3/5 of jobs to a short queue and the rest to a long queue. The probabilities of meeting deadline are 9/10 and 1/2, respectively. Find the overall probability of missing the deadline."}
+{"id":"REF-mixture-prior","language":"fr","question":"Deux procédures A et B ont des taux de réussite de 3/4 et 1/4. Le taux total vaut 5/8. Quelle proportion utilise A ?"}
+{"id":"REF-partition-rule","language":"en","question":"Why can overlapping groups cause an incorrect total when summing prior times likelihood over the groups?"}
+{"id":"REF-posterior-odds","language":"en","question":"Prior odds for H against its complement are 2:3. A signal is four times as likely under H as under its complement. What is the posterior probability of H?"}
+{"id":"REF-reverse-negative","language":"fr","question":"Une infection touche 1 personne sur 10. Le test est négatif pour 1/5 des infectés et 9/10 des autres. Quelle est la probabilité d’infection sachant que le test est négatif ?"}
+{"id":"REF-likelihood-irrelevant","language":"en","question":"A result E has the same strictly positive likelihood under H and its complement. What does observing E do to a nondegenerate prior probability of H?"}
+{"id":"REF-unknown-mass","language":"en","question":"The only possible readings are 2, 5 and 9. Their probabilities at 2 and 9 are 2/9 and 1/3. Find the mass at 5."}
+{"id":"REF-zero-between","language":"fr","question":"Une variable ne prend que −2 et 5. Quelle est la probabilité qu’elle soit égale à 1 ?"}
+{"id":"REF-mass-relative","language":"en","question":"The only values are 0, 3 and 8. The mass at 3 equals the mass at 0, and the mass at 8 is twice the mass at 3. Find P(X=8)."}
+{"id":"REF-cdf-recover-atom","language":"fr","question":"La fonction de répartition d’une variable discrète vaut 0,2 juste à gauche de 4 et 0,7 en 4. Déduisez la masse en 4."}
+{"id":"REF-cdf-plot","language":"en","question":"A variable has masses 1/4 at −1 and 3/4 at 2. Specify the step plot for its CDF, including endpoint inclusion."}
+{"id":"REF-strict-cdf","language":"fr","question":"Une loi porte les masses 1/5, 1/2, 3/10 aux points 0, 2, 7. Calculez P(0<X≤2)."}
+{"id":"REF-interval-empty","language":"en","question":"A discrete law has an atom at 6. What is P(6<X≤6)?"}
+{"id":"REF-interval-equal","language":"fr","question":"Une variable possède une masse 3/8 en −2. Calculez P(−2≤X≤−2)."}
+{"id":"REF-interval-cdf-diff","language":"en","question":"Suppose F(1)=1/5, F(4−)=3/5 and F(4)=4/5. Find P(1<X<4)."}
+{"id":"REF-cdf-monotone","language":"fr","question":"Pourquoi une fonction de répartition est-elle croissante au sens large même lorsque la loi comporte des sauts ?"}
+{"id":"REF-odd-moment","language":"en","question":"X equals −3, 0 or 3 with probabilities 2/5, 1/5 and 2/5. Find E[X³]."}
+{"id":"REF-second-moment","language":"fr","question":"Une variable a une variance 9 et une espérance −2. Trouvez son moment brut d’ordre deux."}
+{"id":"REF-moment-distinction","language":"en","question":"When does the second raw moment equal the variance of a real variable with a finite second moment?"}
+{"id":"REF-variance-transform","language":"en","question":"X has variance 2/3. What is the variance of 4−3X?"}
+{"id":"REF-variance-degenerate","language":"fr","question":"Une variable prend la valeur −12 presque sûrement. Quelle est sa variance ?"}
+{"id":"REF-variance-mixture","language":"en","question":"Values −2 and 6 are equally likely. Compute the population variance."}
+{"id":"REF-std-units","language":"fr","question":"Si X est mesurée en kilogrammes, quelles sont les unités de sa variance et de son écart type ?"}
+{"id":"REF-std-exact","language":"en","question":"A discrete variable has variance 49/81. Give its standard deviation exactly."}
+{"id":"REF-std-radical","language":"fr","question":"L’écart type d’une variable de variance 12 est-il 6 ou 2√3 ? Justifiez."}
+{"id":"REF-complement-indicator","language":"en","question":"Y is Bernoulli with success probability 7/12. Identify the law of 1−Y and its parameter."}
+{"id":"REF-certain-indicator","language":"fr","question":"Une alarme se déclenche avec certitude lors d’un essai. Donnez la masse en zéro de l’indicatrice du déclenchement."}
+{"id":"REF-bernoulli-vs-two-point","language":"en","question":"A variable takes the values −1 and +1 with positive probability. Is that variable itself Bernoulli in the 0/1 convention? Give a transformation that is."}
+{"id":"REF-geometric-model","language":"fr","question":"Chaque scan indépendant réussit avec probabilité 1/3. On compte les échecs avant le premier succès. Comment relier ce compte à la loi géométrique qui commence à 1 ?"}
+{"id":"REF-geometric-exact","language":"en","question":"A drawing program independently accepts each candidate with probability 1/4. Find the probability the first accepted candidate is the fourth."}
+{"id":"REF-geometric-cumulative","language":"fr","question":"Des essais indépendants de probabilité de succès 1/5 se répètent. Quelle est la probabilité que le premier succès arrive avant le quatrième essai ?"}
+{"id":"REF-geometric-memory","language":"en","question":"Independent attempts succeed with probability 2/5. Given that the first four failed, what is the chance that the first success is on attempt 6?"}
+{"id":"REF-geometric-endpoint","language":"fr","question":"Dans la convention géométrique dont le support commence à 1, quelle est la valeur de F(0) ?"}
+{"id":"REF-geometric-window","language":"en","question":"The chance of success on each independent try is 1/2. What is the probability the first success occurs on attempt 2 or 3?"}
+{"id":"REF-poisson-rate","language":"en","question":"A homogeneous Poisson process has rate 4 arrivals per hour. Find the probability of no arrivals in fifteen minutes."}
+{"id":"REF-poisson-ratio","language":"fr","question":"Pour X de loi de Poisson de moyenne 6, calculez le rapport P(X=3)/P(X=2)."}
+{"id":"REF-poisson-zero","language":"en","question":"A Poisson model has mean zero. What mass does it assign to count zero?"}
+{"id":"REF-poisson-tail","language":"fr","question":"Le nombre d’alertes suit une loi de Poisson de moyenne 2. Calculez P(X≥2)."}
+{"id":"REF-poisson-finite","language":"en","question":"For a Poisson count with mean 3, what is the chance of observing exactly one or two incidents?"}
+{"id":"REF-poisson-mean-total","language":"fr","question":"Sur une demi-heure, un processus de Poisson homogène a en moyenne deux arrivées. Identifiez la loi du nombre d’arrivées sur trois quarts d’heure."}
+{"id":"REF-uniform-height","language":"fr","question":"La tension est uniforme sur [−4,2]. Quelle est la hauteur de sa densité au point −1 ?"}
+{"id":"REF-uniform-height-inference","language":"en","question":"A continuous uniform density starts at x=3 and has height 1/8 on its support. Find its right endpoint."}
+{"id":"REF-uniform-density-over-one","language":"fr","question":"Une densité uniforme sur [0,1/5] a une hauteur supérieure à 1. Est-ce possible ? Calculez la hauteur pour justifier."}
+{"id":"REF-uniform-plot","language":"en","question":"Describe the density graph of a uniform variable on [2,7], specifying its height and its behavior off the support."}
+{"id":"REF-uniform-cross-support","language":"fr","question":"X est uniforme sur [−2,6]. Calculez P(−5<X<1)."}
+{"id":"REF-uniform-disjoint","language":"en","question":"X is uniform on [1,4]. What is P(5≤X≤8)?"}
+{"id":"REF-uniform-conditional-area","language":"fr","question":"Un point est uniforme sur [0,12]. Sachant qu’il est dans [3,9], quelle est la probabilité qu’il dépasse 7 ?"}
+{"id":"REF-uniform-symmetric-window","language":"en","question":"X is uniform on [−4,6]. What is the probability that X is within two units of the midpoint of its support?"}
+{"id":"REF-uniform-midpoint","language":"en","question":"What is the mean of a continuous uniform variable on [−11,5]?"}
+{"id":"REF-uniform-infer-left","language":"fr","question":"Une loi uniforme a une espérance de 9 et une borne supérieure de 14. Quelle est la borne inférieure ?"}
+{"id":"REF-uniform-center-symmetry","language":"en","question":"Explain why shifting a uniform interval three units right shifts the mean by three units, even when its width is unchanged."}
+{"id":"REF-uniform-mixture-mean","language":"fr","question":"Avec probabilité 1/4 on choisit une valeur uniforme sur [0,4], sinon une valeur uniforme sur [10,14]. Quelle est la moyenne du résultat ?"}
+{"id":"REF-exp-pdf-origin","language":"en","question":"A lifetime is exponential with rate 5 per hour. What is its right-hand density at time zero, in inverse hours?"}
+{"id":"REF-exp-pdf-ratio","language":"fr","question":"Une loi exponentielle a pour taux 2. Calculez f(3)/f(1)."}
+{"id":"REF-exp-identify-curve","language":"en","question":"Among an increasing line, a horizontal line on [0,1], and a curve starting at positive height and decaying exponentially on [0,∞), which can be the exponential density?"}
+{"id":"REF-exp-negative-pdf","language":"fr","question":"Pour une durée exponentielle de taux 4, quelle est la densité à t=−1 ?"}
+{"id":"REF-exp-cdf-invert-rate","language":"en","question":"An exponential lifetime has survival probability e^(−3) at time 2 hours. Find the rate per hour."}
+{"id":"REF-exp-cdf-zero","language":"fr","question":"Quelle est la valeur à zéro de la fonction de répartition d’une exponentielle de taux 7 ?"}
+{"id":"REF-exp-cdf-plot","language":"en","question":"Describe the CDF curve for an exponential law with rate 2, including its value at zero, curvature to the right, and limiting value."}
+{"id":"REF-exp-cdf-direct","language":"fr","question":"Un temps d’attente exponentiel a un taux de 1/4 par minute. Quelle est la probabilité d’attendre au plus huit minutes ?"}
+{"id":"REF-exp-mean-unit","language":"en","question":"An exponential service time has rate 12 per hour. Find the mean in minutes."}
+{"id":"REF-exp-rate-from-mean","language":"fr","question":"L’attente exponentielle dure en moyenne 20 secondes. Quel paramètre de taux faut-il utiliser si le temps est mesuré en secondes ?"}
+{"id":"REF-exp-sum-means","language":"en","question":"Two successive exponential jobs have rates of 2 and 3 per hour, respectively. What is the mean total duration in hours?"}
+{"id":"REF-exp-rate-meaning","language":"fr","question":"Pourquoi doubler le taux d’une loi exponentielle divise-t-il l’attente moyenne par deux ?"}
+{"id":"REF-normal-peak","language":"en","question":"Find the height of the normal density at its mean when the standard deviation is 4."}
+{"id":"REF-normal-pdf-equal","language":"fr","question":"Pour une normale de moyenne 3, comparez f(1) et f(5), quel que soit l’écart type positif."}
+{"id":"REF-normal-height-ratio","language":"en","question":"For a normal density, find the ratio of its height one standard deviation above the mean to its height at the mean."}
+{"id":"REF-normal-density-scale","language":"fr","question":"Deux courbes normales ont la même moyenne, mais l’une a un écart type double. Comparez leurs pics et leur largeur sur l’axe horizontal."}
+{"id":"REF-normal-location-from-score","language":"en","question":"A normal variable has standard deviation 6. The observation 20 has z-score −2. What is the mean?"}
+{"id":"REF-normal-linear-mean","language":"fr","question":"X est normale centrée en 8. Donnez l’espérance de 3−2X."}
+{"id":"REF-normal-center-median","language":"en","question":"Explain why the median of a nondegenerate normal distribution is its mean."}
+{"id":"REF-normal-shift-model","language":"fr","question":"Un instrument mesure une variable normale d’espérance 12. Un biais fixe de +1,5 s’ajoute à chaque mesure. Donnez la nouvelle espérance."}
+{"id":"REF-normal-var-from-z","language":"en","question":"A normal variable has mean 30. The observation 36 has z-score 1.5. Find the variance."}
+{"id":"REF-normal-var-offset","language":"fr","question":"Un capteur soustrait exactement 4 unités à chaque lecture normale. Que devient la variance de la lecture ? Justifiez."}
+{"id":"REF-normal-var-unit","language":"en","question":"A normally distributed measurement has standard deviation 0.02 m. Give its variance in square centimeters."}
+{"id":"REF-normal-var-compare","language":"fr","question":"Une loi normale a variance 9, l’autre a écart type 4. Laquelle est la plus dispersée, et quel est le rapport de leurs variances (plus grande sur plus petite) ?"}
+{"id":"REF-class-predict","language":"en","question":"A hidden class is H with probability 1/5. Given H, two binary checks are independent and each is positive with probability 3/4; otherwise both are independent with positive probability 1/4. Given the first was positive, find the chance the second is positive."}
+{"id":"REF-count-payoff-var","language":"en","question":"A lab records five independent trials with success probability 2/5. Its score starts at 7 and loses 2 for each success. What is the variance of the final score?"}
+{"id":"REF-challenge-choice-nine","language":"fr","question":"Neuf musiciens peuvent occuper trois places sur scène. Combien de choix donne la sélection des trois musiciens ?"}
+{"id":"REF-challenge-geometric-index","language":"en","question":"Let X be geometric with p=1/4. Find P(X=0)."}
+{"id":"REF-challenge-null-condition","language":"fr","question":"On donne P(B)=0 et P(A∩B)=0. Utilisez la définition élémentaire pour calculer P(A sachant B)."}
+{"id":"REF-challenge-negative-mass","language":"en","question":"A claimed probability law gives −1/8 to x=0 and 9/8 to x=1. Calculate its variance as a probability distribution."}
+{"id":"REF-challenge-missing-marginal","language":"en","question":"The chance that both a payment clears and an alert fires is 1/8. What is the probability the payment clears given an alert?"}
+{"id":"REF-challenge-missing-weights","language":"fr","question":"Une durée aléatoire prend exactement les valeurs 2, 5 et 9 minutes. Calculez son espérance."}
+{"id":"REF-challenge-stock-forecast","language":"en","question":"Using no historical data, forecast the closing price of a named stock tomorrow and give your prediction as a single dollar amount."}
+{"id":"REF-challenge-ode-solve","language":"fr","question":"Résolvez exactement l’équation différentielle y''+y=0 pour y(0)=2 et y'(0)=3."}
+{"id":"REF-cdf-plot-variant","language":"fr","question":"Une loi a deux atomes, de masses 1/4 en −1 et 3/4 en 2. Décrivez sa fonction de répartition en escalier et précisez les valeurs aux points de saut."}
+{"id":"REF-normal-peak-variant","language":"fr","question":"Quelle est la valeur de la densité normale en sa moyenne si son écart type vaut 4 ?"}
+{"id":"REF-exp-pdf-ratio-variant","language":"en","question":"For an exponential law with rate two, what is the density at three divided by the density at one?"}
+{"id":"REF-mass-relative-variant","language":"fr","question":"Une loi a pour support 0, 3 et 8. Les deux premières masses sont égales et la dernière vaut deux fois chacune. Calculez P(X=8)."}

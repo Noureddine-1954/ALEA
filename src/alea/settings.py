@@ -21,6 +21,12 @@ class Backend(StrEnum):
     OPENAI_COMPATIBLE = "openai_compatible"
 
 
+class StructuredOutput(StrEnum):
+    TEXT = "text"
+    JSON_OBJECT = "json_object"
+    JSON_SCHEMA = "json_schema"
+
+
 class RetrievalMethod(StrEnum):
     BM25 = "bm25"
 
@@ -38,6 +44,7 @@ class AppSettings:
     language: Language = Language.FR
     max_question_chars: int = _positive(8000)
     output_format: OutputFormat = OutputFormat.TEXT
+    color: bool = True
 
 
 @dataclass(frozen=True)
@@ -55,6 +62,12 @@ class ModelSettings:
     max_output_tokens: int = _positive(768)
     temperature: float = 0.0
     seed: int = 42
+    send_seed: bool = False
+    structured_output: StructuredOutput = StructuredOutput.TEXT
+    max_prompt_bytes: int = _positive(24000)
+    max_http_response_bytes: int = _positive(131072)
+    prompt_path: str = ""
+    billable: bool = True
     thinking: bool = False
     request_timeout_seconds: int = _positive(90)
     threads: int = _positive(4)
@@ -63,11 +76,13 @@ class ModelSettings:
 
 @dataclass(frozen=True)
 class RetrievalSettings:
-    course_path: Path = Path("knowledge/cours.md")
+    course_path: Path = Path("knowledge")
     vocabulary_path: Path = Path("config/vocabulary.toml")
     bm25_k1: float = 1.2
     bm25_b: float = field(default=0.75, metadata={"maximum": 1.0})
     min_score: float = 0.0
+    title_weight: float = 1.0
+    verified_boost: float = 0.15
     method: RetrievalMethod = RetrievalMethod.BM25
     top_k: int = _positive(4)
     max_candidate_tools: int = _positive(6)

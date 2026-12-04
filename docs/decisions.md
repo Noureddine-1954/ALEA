@@ -32,13 +32,15 @@
   inside every concept. The additional net-gain note derives from AGENTS.md § 7.
   Keep a concept retrievable even when no registry entry cites its ID.
 - Use standard-library BM25 with positive log-IDF and unique normalized query
-  terms. Index section titles, bodies and registered tool descriptions. Exclude
+  terms. Index section titles and bodies. Exclude
   provenance, verification and related-ID metadata from the search terms.
   Bilingual phrase aliases are editable independently of code and course notes.
 - Rebuild on each retrieval. Hash length-prefixed relative filenames and their
   exact bytes in sorted order. This fingerprint identifies the corpus; ranking
   also depends on the vocabulary, configuration and registry at the chosen revision.
-- Pack whole excerpts followed by their candidate schemas in rank order,
+- Rank tool metadata independently using the same normalized lexical query;
+  matching course concepts may improve the candidate rank but are not a source
+  of execution permission. Pack whole excerpts followed by candidate schemas,
   skipping records that exceed the remaining budget. Count compact JSON words
   and punctuation deterministically. This keeps formulas and conditions together.
 - Evaluate the returned, budgeted source list on bilingual development queries.
@@ -50,9 +52,10 @@
   mock has an exact-question demonstration mode and an injectable sequence of
   raw JSON responses for testing corrections. Benchmarking natural-language
   understanding requires a real provider and independent exercise families.
-- Validate all step schemas, types, source links and backward references before
-  dispatch. Use the M1 signature as the argument contract and M2 candidates
-  as the per-question allowlist. The JSON representation of a fraction requires
+- Validate all step schemas, types, optional source references and backward
+  references before dispatch. Use the M1 signature as the argument contract.
+  Source citations are evidence metadata and do not authorize execution. The
+  JSON representation of a fraction requires
   an integer numerator and a positive integer denominator.
 - Run mathematical domain checks on resolved arguments through the registry.
   Keep Fraction values in memory through nested calls and serialize at the
@@ -78,3 +81,197 @@
 Course verification awaits authorized material. M4 adds local inference, M5 extends
 syllabus coverage, M6 covers authorized remote compute, M7 evaluates the systems,
 and M8 prepares the presentation. AGENTS.md defines their acceptance criteria.
+
+## Phase A decisions
+
+- Use one standard-library Chat Completions adapter for both local llama.cpp
+  and authorized OpenAI-compatible inference. Model serving owns the
+  artifact, hardware configuration and token context. ALEA owns retrieval,
+  plan validation, calculation and rendering.
+- Derive per-tool decoding constraints from registry signatures and keep the
+  strict M3 parser authoritative. Wrap the plan union in an object in
+  schema mode. Select text, JSON object or JSON Schema explicitly, with
+  no automatic format downgrade or transport retry.
+- Allow local llama.cpp over loopback. Require explicit permission for remote
+  inference and billed usage. Use HTTPS off loopback. Keep credentials in
+  the environment and omit server error bodies from user diagnostics.
+- Make each interactive line an independent question. Keep citations when
+  the execution trace is hidden and send prompts to stderr.
+
+## Phase B decisions
+
+- Keep canonical mathematical operations in the registry and reuse the exact
+  argument and step-reference contract. Accept booleans only for boolean
+  parameters, including endpoint flags. A registered result kind distinguishes
+  probabilities, densities, decisions and variance.
+- Use exact fractions for finite event algebra, finite discrete laws and
+  moments, and rational continuous uniform calculations. Use recurrence for
+  bounded ranges of binomial, hypergeometric and Poisson masses. Use erfc for
+  normal same-tail intervals and expm1 for short exponential intervals.
+- Validate coherent event masses, normalized inputs and parameter domains at
+  dispatch. Treat applicability conditions such as independence and disjoint
+  paths as modeling premises. An optional evidence-backed label and unit
+  explain the requested quantity while the registry supplies the value.
+- Treat all new material as provisional extensions of the inventory until
+  the authorized course is available. Defer joint distributions and
+  covariance. Keep authored development exercises separate from future
+  held-out evaluation.
+
+## Phase C decisions
+
+- Reuse the Chat Completions transport for model discovery, capability
+  diagnostics and evaluation. Preserve the configured provider on failure.
+  Collect request duration and reported token counts without storing hidden
+  reasoning or credentials.
+- Index reviewed Markdown recursively and exclude the preserved originals.
+  Retain stable source IDs and require explicit document and page provenance
+  for verified material. Favor verified material only after a relevance match.
+- Use a paired A–E runner with deterministic mathematical scoring and
+  reproducibility manifests. All executable tool modes use the same safe
+  validator. Only mode E permits corrections. The development and held-out
+  fixtures are auditable and live evaluation requires an explicit real profile.
+- Stage only allowlisted source, provisional notes and benchmark inputs for
+  Kaggle. Use an independently supplied runtime binary and GGUF from a
+  private dataset, pinned by hash. Keep uploading, submitting and retrieving
+  explicit. Validate the completed run against its receipt and manifest.
+
+## Stage 01 — independent run resources
+
+- Keep the probability domain and trusted math modules fixed. Expose an
+  immutable per-run `ToolRegistry`; callers may disable tools or exclude named
+  tools without mutating the default catalog. New explicitly authorized
+  functions can use `@authorized_tool` inside a trusted module and are found by
+  `discover_authorized_tools`. No user-controlled Python path is imported.
+- Rank candidate schemas directly from registered IDs, descriptions, formulas
+  and applicability. Retrieved concepts can boost candidates, but tool
+  permission is checked against the selected run registry. A tool does not
+  need a source note to execute.
+- Allow an empty or missing knowledge directory and no-match corpus. In a
+  no-RAG run, do not read or parse the configured corpus. A missing explicit
+  `.md` file remains a configuration error. Source references remain optional
+  on steps and, when present, must validate against the retrieved concepts and
+  the selected tool's declared source IDs.
+- Use the same structured provider response for validated plans and direct
+  answers. Verified direct prose needs retrieved citations and is rejected if
+  it contains a numeric claim without deterministic execution. Experimental
+  direct prose can pass through, with calculation status marked unverified.
+  This is a policy guardrail, not semantic proof or an accuracy estimate.
+- CLI solve and interactive modes share `--no-rag`, `--no-tools`, repeatable
+  `--exclude-tool`, repeatable `--exclude-source`, and `--policy`. `inspect`
+  reports the selected runtime inventory. Existing global `TOOL_REGISTRY` and
+  public `alea.tools` exports remain compatibility interfaces.
+
+## Stage 02.1 — curriculum provenance and scope
+
+- Store mathematical definitions and prerequisites in a versioned JSON
+  document outside the runtime corpus. Keep repository evidence and
+  implementation statuses in the coverage report, linked by stable concept
+  ID. Stage 01 continues to select executable tools and retrieval resources
+  independently of the audit.
+- Use the four chapter groups from the architecture audit. Treat ALEA notes
+  and specification entries as provisional evidence. Keep official ENSA
+  citations and the Ifzarne edition distinct, and add page references only
+  after checking the authorized originals.
+- Count complete concepts over the entire provisional inventory, including
+  theoretical entries. Exclude supporting arithmetic from that denominator.
+  Record graphical requirements per concept independently of mathematical
+  coverage.
+
+## Stage 02.2 — frozen reference dataset
+
+- Pin the provisional curriculum hash and keep question-only JSONL streams
+  separate from evaluator keys. Treat legacy smoke fixtures as a separate
+  dataset. Use the same mathematical target across the four future arms,
+  regardless of the solver's resource policy or tool availability.
+- Freeze at the family level. Keep paraphrases in the parent's split and
+  report them apart from primary exercises. Treat ambiguity, invalid input,
+  missing information and scope as challenge behavior, with separate counts.
+- Use independent analytical checks for numeric keys and human-readable
+  rubrics for theory, graphics and challenge behavior. The test oracle is
+  outside application code. Repository-visible holdout and unfinished
+  official syllabus verification limit the interpretation of later scores.
+
+## Stage 03 — mathematical solution contract
+
+Use frozen standard-library dataclasses and a strict versioned codec over the
+existing solver records. Generate structural JSON Schema from those types and
+apply mathematical and cross-reference validation in Python. Keep provider
+proposals separate from the application-produced contract. Preserve the CLI
+JSON envelope and add its canonical solution member. Store the configured
+response language and actual selected resources for all four ablation modes.
+Use the existing curriculum IDs as a pinned vocabulary. Reserve extensions
+for a future schema revision. [Contract](solution-contract.md)
+
+## Stage 04.1 — combinatorial mathematics
+
+Reuse the binomial coefficient row to expose formal exponent pairs to Python
+callers. Authorize exact rational evaluation through trusted module discovery.
+Evaluate the sum first and use bounded exponentiation by squaring. The
+existing rational result type preserves signed and fractional outputs. Apply
+the count limit to the actual stars-and-bars inputs. The derived binomial
+argument is bounded by twice the input limit minus one. Keep the reference
+curriculum snapshot and dataset hashes pinned as the live RAG explanations
+evolve.
+
+## Stage 04.2 — explicit events and conditional probability
+
+Encode finite event sets as distinct nonnegative integer labels. Weighted
+spaces use positions in an exact normalized mass vector. Keep scalar
+probability functions for cases with stated modeling premises. Validate
+actual membership when a plan supplies explicit partition cells and use
+joint masses to handle cells of zero prior probability. For mutual
+independence, compare the observed indicator law to its product law after
+removing constant indicators. This avoids enumerating event subsets.
+Record parent indices and conditional weights in detailed tree steps.
+Results use the existing set, count, decision and exact probability variants.
+
+## Stage 04.3 — finite laws and Poisson tails
+
+Use the finite-space mass validator for induced laws. Group by exact mapped
+value and retain zero-mass image points. The positive-mass support can be
+read from those rows. Represent finite laws as exact tuples of value and mass
+pairs so the solver can pass them to existing math tools and serialize them
+as the v1.0 distribution variant. Implement affine transformation and
+centered moments in the finite-law module. Keep other named-law moments
+available through formulas and arithmetic composition.
+
+Evaluate Poisson tails on the side away from the mode. Sum terms relative
+to the first mass and bound the omitted series by a geometric remainder.
+Apply a term budget and make direct tail underflow explicit. Preserve
+the existing count conventions and keep infinite support represented by
+point and range queries.
+
+## Stage 04.4 — continuous laws
+
+Represent bounded piecewise densities by nonnegative Bernstein
+coefficients on finite rational intervals. This gives an algebraic
+nonnegativity certificate and exact normalization and integration
+without runtime quadrature. Require exact unit area for density queries
+and expose the normalization multiplier separately. Use direct
+upper-tail formulas and standard-library normal inversion for named
+laws. Keep exact probability inputs through tail selection and report
+finite-range limits explicitly. The v1.0 contract already carries
+scalar results, exact piece parameters and sampled graph data.
+
+## Stage 04.5 — mathematical composition and validation
+
+Keep ordered registry execution and add tuple index paths and an explicit
+binary64-to-dyadic bridge for approximate scalar dependencies. Keep the
+canonical v1.0 schema. Propagate approximation provenance and record
+projection and conversion details in existing limitations. Validate
+typed condition declarations against the selected tool and reject known
+direct quantity mismatches. These checks establish agreement inside the
+plan. They cannot attest that its inputs or declared premises came from
+the question. Record conditions only for completed application checks.
+Use mock composition to establish computational net-gain coverage while
+retaining its interpretation as a modeling task.
+
+## Stage 05 — deterministic graph export
+
+Keep the v1.0 graph types and publish artifact metadata alongside the
+canonical solution. Isolate Matplotlib behind an optional headless
+backend. Derive discrete plots and tree selections from recorded tool
+results. Label supplied data and observations distinctly. Separate
+continuous sampling behind an explicit option that respects the run's
+stored tool permissions. Use fixed sampling ranges and exclusive output
+filenames. [Visualization guide](visualization.md)

@@ -3,6 +3,7 @@ profile = "mock"
 [app]
 language = "fr"
 output_format = "text"
+color = true
 max_question_chars = 8000
 
 [model]
@@ -17,17 +18,25 @@ context_window = 4096
 max_output_tokens = 768
 temperature = 0.0
 seed = 42
+send_seed = false
+structured_output = "text"
+max_prompt_bytes = 24000
+max_http_response_bytes = 131072
+prompt_path = ""
+billable = true
 thinking = false
 request_timeout_seconds = 90
 threads = 4
 gpu_layers = 0
 
 [rag]
-course_path = "../knowledge/cours.md"
+course_path = "../knowledge"
 vocabulary_path = "vocabulary.toml"
 bm25_k1 = 1.2
 bm25_b = 0.75
 min_score = 0.0
+title_weight = 1.0
+verified_boost = 0.15
 method = "bm25"
 top_k = 4
 max_candidate_tools = 6

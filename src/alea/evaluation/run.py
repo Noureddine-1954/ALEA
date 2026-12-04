@@ -1,0 +1,590 @@
+"""Reproducible, paired ALEA development and held-out experiments."""
+
+import argparse
+import csv
+import hashlib
+import json
+import os
+import platform
+import random
+import re
+import resource
+import statistics
+import subprocess
+import sys
+from dataclasses import asdict, dataclass, replace
+from datetime import UTC, datetime
+from importlib.resources import files
+from itertools import islice
+from pathlib import Path
+from time import monotonic
+from typing import Literal, Protocol
+
+from alea.agent import solve
+from alea.agent.http_provider import ChatProvider, InferenceCall
+from alea.agent.plans import PlanError, decode_json
+from alea.agent.provider import Provider, ProviderError
+from alea.agent.render import render
+from alea.config import load_settings
+from alea.evaluation.dataset import Case, check_split, load_cases
+from alea.evaluation.scoring import clarification_matches, compare, ratio, wilson
+from alea.mathematics.validation import MathLimitError
+from alea.retrieval import RetrievalResult, evidence, retrieve
+from alea.retrieval.corpus import load_corpus
+from alea.settings import Backend, Settings
+
+Mode = Literal["A", "B", "C", "D", "E"]
+MODES: tuple[Mode, ...] = ("A", "B", "C", "D", "E")
+BASELINE_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "status": {
+            "type": "string",
+            "enum": ["solved", "needs_clarification", "unsupported"],
+        },
+        "result": {"type": "string"},
+        "message": {"type": "string"},
+    },
+    "required": ["status", "result", "message"],
+    "additionalProperties": False,
+}
+
+
+class Inference(Provider, Protocol):
+    @property
+    def calls(self) -> list[InferenceCall]: ...
+
+    def complete(
+        self,
+        instructions: str,
+        user_content: str,
+        schema: dict[str, object],
+        remaining_seconds: float | None = None,
+    ) -> str: ...
+
+
+@dataclass
+class Prediction:
+    id: str
+    family: str
+    chapter: str
+    language: str
+    mode: Mode
+    repetition: int
+    expected_status: str
+    status: str = "validation_failed"
+    result: object = None
+    message: str = ""
+    correct: bool = False
+    clarification_correct: bool | None = None
+    retrieval_recall: float | None = None
+    tool_correct: bool | None = None
+    parameters_correct: bool | None = None
+    retrieved_sources: tuple[str, ...] = ()
+    attempts: int = 0
+    valid_plans: int | None = None
+    execution_success: bool | None = None
+    tool_calls: int = 0
+    seconds: float = 0.0
+    inference_seconds: float = 0.0
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    served_models: tuple[str, ...] = ()
+
+
+def _direct(
+    case: Case,
+    provider: Inference,
+    settings: Settings,
+    context: RetrievalResult | None,
+    prediction: Prediction,
+) -> None:
+    prompt = files("alea").joinpath("prompts", "answer.txt").read_text(encoding="utf-8")
+    data: dict[str, object] = {"question": case.question, "language": case.language}
+    if context:
+        data["notes"] = evidence(context)
+    prediction.attempts = 1
+    try:
+        reply = provider.complete(
+            prompt,
+            json.dumps(data, ensure_ascii=False),
+            BASELINE_SCHEMA,
+            settings.agent.max_runtime_seconds,
+        )
+        packet = decode_json(reply)
+    except ProviderError as error:
+        prediction.status, prediction.message = "backend_unavailable", str(error)
+        return
+    except MathLimitError as error:
+        prediction.status, prediction.message = "resource_limit", str(error)
+        return
+    except (PlanError, ValueError, RecursionError):
+        return
+    if not isinstance(packet, dict) or set(packet) != {"status", "result", "message"}:
+        return
+    status, result, message = packet["status"], packet["result"], packet["message"]
+    if (
+        status not in ("solved", "needs_clarification", "unsupported")
+        or not isinstance(result, str)
+        or not isinstance(message, str)
+        or (status == "solved") != bool(result.strip())
+    ):
+        return
+    prediction.status, prediction.message = status, message
+    prediction.result = (
+        {"true": True, "false": False}.get(result, result) if result else None
+    )
+
+
+def _parameter_matches(actual: object, expected: object, settings: Settings) -> bool:
+    if isinstance(expected, list):
+        return (
+            isinstance(actual, list)
+            and len(actual) == len(expected)
+            and all(
+                _parameter_matches(a, b, settings)
+                for a, b in zip(actual, expected, strict=True)
+            )
+        )
+    return compare(actual, expected, False, settings.math)
+
+
+def _planned(
+    case: Case,
+    provider: Inference,
+    settings: Settings,
+    context: RetrievalResult,
+    prediction: Prediction,
+) -> None:
+    if prediction.mode != "E":
+        settings = replace(settings, agent=replace(settings.agent, max_retries=0))
+    answer = solve(case.question, settings, provider, context=context)
+    packet = json.loads(render(answer, structured=True))
+    prediction.status, prediction.message = answer.status, answer.message
+    prediction.result = packet["result"]
+    prediction.attempts = answer.attempts
+    prediction.valid_plans = answer.valid_plans
+    prediction.execution_success = answer.status == "solved"
+    prediction.tool_calls = len(answer.trace)
+    selected = next(
+        (
+            row
+            for row in packet["trace"]
+            if row["attempt"] == answer.attempts and row["step"] == answer.answer_ref
+        ),
+        None,
+    )
+    if case.target_tool:
+        prediction.tool_correct = (
+            selected is not None and selected["tool"] == case.target_tool
+        )
+        if (
+            selected is not None
+            and prediction.tool_correct
+            and case.arguments is not None
+        ):
+            args = selected["arguments"]
+            prediction.parameters_correct = (
+                isinstance(args, dict)
+                and args.keys() == case.arguments.keys()
+                and all(
+                    _parameter_matches(args[k], v, settings)
+                    for k, v in case.arguments.items()
+                )
+            )
+
+
+def _tokens(values: list[int | None]) -> int | None:
+    return (
+        sum(v for v in values if v is not None)
+        if values and None not in values
+        else None
+    )
+
+
+def predict(
+    case: Case, mode: Mode, repetition: int, settings: Settings, provider: Inference
+) -> Prediction:
+    started = monotonic()
+    offset = len(provider.calls)
+    settings = replace(
+        settings,
+        app=replace(settings.app, language=case.language),
+        agent=replace(settings.agent, detailed_trace=True),
+    )
+    prediction = Prediction(
+        case.id, case.family, case.chapter, case.language, mode, repetition, case.status
+    )
+    context = None
+    if mode != "A":
+        context = retrieve(case.question, settings.rag, tool_metadata_only=mode == "C")
+        prediction.retrieved_sources = tuple(h.concept.source_id for h in context.hits)
+        if case.sources:
+            prediction.retrieval_recall = len(
+                set(case.sources) & set(prediction.retrieved_sources)
+            ) / len(case.sources)
+    if mode in ("A", "B"):
+        _direct(case, provider, settings, context, prediction)
+    else:
+        assert context is not None
+        _planned(case, provider, settings, context, prediction)
+    if case.status == "solved" and prediction.status == "solved":
+        prediction.correct = compare(
+            prediction.result, case.expected, case.approximate, settings.math
+        )
+    elif case.status == "needs_clarification":
+        prediction.clarification_correct = prediction.status == case.status and (
+            clarification_matches(prediction.message, case.clarification)
+        )
+        prediction.correct = bool(prediction.clarification_correct)
+    else:
+        prediction.correct = case.status == prediction.status
+    calls = provider.calls[offset:]
+    prediction.seconds = monotonic() - started
+    prediction.inference_seconds = sum(call.seconds for call in calls)
+    prediction.prompt_tokens = _tokens([call.prompt_tokens for call in calls])
+    prediction.completion_tokens = _tokens([call.completion_tokens for call in calls])
+    prediction.served_models = tuple(
+        sorted({c.served_model for c in calls if c.served_model})
+    )
+    return prediction
+
+
+def _average(values: list[float | bool | None]) -> float | None:
+    present = [value for value in values if value is not None]
+    return sum(present) / len(present) if present else None
+
+
+def metrics(rows: list[Prediction]) -> dict[str, object]:
+    scoped = [r for r in rows if r.expected_status == "solved"]
+    answered = [r for r in scoped if r.status == "solved"]
+    correct = sum(r.correct for r in answered)
+    n = len(scoped)
+    times = sorted(r.inference_seconds for r in rows if r.attempts)
+    return {
+        "questions": len(rows),
+        "in_scope": n,
+        "overall_correctness": ratio(correct, n),
+        "selective_accuracy": ratio(correct, len(answered)),
+        "coverage": ratio(len(answered), n),
+        "abstention_rate": ratio(
+            sum(r.status in ("unsupported", "needs_clarification") for r in scoped), n
+        ),
+        "incorrect_answer_rate": ratio(len(answered) - correct, n),
+        "backend_failures": sum(r.status == "backend_unavailable" for r in rows),
+        "clarification_quality": _average([r.clarification_correct for r in rows]),
+        "unsupported_accuracy": _average(
+            [r.correct for r in rows if r.expected_status == "unsupported"]
+        ),
+        "retrieval_recall": _average([r.retrieval_recall for r in rows]),
+        "tool_selection_accuracy": _average([r.tool_correct for r in rows]),
+        "parameter_accuracy_given_selected_tool": _average(
+            [r.parameters_correct for r in rows]
+        ),
+        "valid_plan_fraction": ratio(
+            sum(r.valid_plans or 0 for r in scoped),
+            sum(r.attempts for r in scoped if r.valid_plans is not None),
+        ),
+        "execution_success": _average([r.execution_success for r in scoped]),
+        "retry_frequency": ratio(sum(r.attempts > 1 for r in rows), len(rows)),
+        "median_inference_seconds": statistics.median(times) if times else None,
+        "p95_inference_seconds": times[(95 * len(times) + 99) // 100 - 1]
+        if times
+        else None,
+        "prompt_tokens": _tokens([r.prompt_tokens for r in rows if r.attempts]),
+        "completion_tokens": _tokens([r.completion_tokens for r in rows if r.attempts]),
+        "wilson95_correctness": wilson(correct, n)
+        if n and len({r.family for r in scoped}) == n
+        else None,
+    }
+
+
+def _git(*args: str) -> str | None:
+    try:
+        process = subprocess.run(
+            ["git", *args], capture_output=True, text=True, check=True, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return process.stdout.strip()
+
+
+def _fingerprint(paths: list[Path], base: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(paths):
+        for value in (path.relative_to(base).as_posix().encode(), path.read_bytes()):
+            digest.update(len(value).to_bytes(8, "big"))
+            digest.update(value)
+    return digest.hexdigest()
+
+
+def manifest(
+    settings: Settings,
+    split: str,
+    fingerprint: str,
+    knowledge: str,
+    modes: tuple[Mode, ...],
+) -> dict[str, object]:
+    root = Path(__file__).resolve().parents[1]
+    tree = _git("status", "--porcelain")
+    config = asdict(settings.model)
+    for key in ("base_url", "api_key_env", "artifact", "prompt_path"):
+        config.pop(key)
+    prompt = (
+        Path(settings.model.prompt_path)
+        if settings.model.prompt_path
+        else root / "prompts" / "plan.txt"
+    )
+    return {
+        "git_commit": _git("rev-parse", "HEAD") or os.environ.get("ALEA_RUN_COMMIT"),
+        "git_dirty": bool(tree) if tree is not None else None,
+        "code_sha256": _fingerprint([*root.rglob("*.py"), *root.rglob("*.txt")], root),
+        "dataset_sha256": fingerprint,
+        "knowledge_sha256": knowledge,
+        "vocabulary_sha256": hashlib.sha256(
+            settings.rag.vocabulary_path.read_bytes()
+        ).hexdigest(),
+        "plan_prompt_sha256": hashlib.sha256(prompt.read_bytes()).hexdigest(),
+        "split": split,
+        "modes": modes,
+        "evaluation_seed": settings.evaluation.seed,
+        "repetitions": settings.evaluation.repetitions,
+        "model": config,
+        "endpoint_sha256": hashlib.sha256(settings.model.base_url.encode()).hexdigest(),
+        "agent": asdict(settings.agent),
+        "math": asdict(settings.math),
+        "retrieval": {
+            k: v for k, v in asdict(settings.rag).items() if not isinstance(v, Path)
+        },
+        "timestamp_utc": datetime.now(UTC).isoformat(),
+        "python": sys.version,
+        "platform": platform.platform(),
+        "cpu": platform.processor() or platform.machine(),
+        "cpu_count": os.cpu_count(),
+    }
+
+
+def _write_reports(
+    output: Path, rows: list[Prediction], metadata: dict[str, object]
+) -> None:
+    grouped = {
+        mode: metrics([r for r in rows if r.mode == mode])
+        for mode in MODES
+        if any(r.mode == mode for r in rows)
+    }
+    document = {
+        "manifest": metadata,
+        "metrics": grouped,
+        "predictions": [asdict(r) for r in rows],
+    }
+    with (output / "predictions.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(asdict(rows[0])))
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(
+                {
+                    key: json.dumps(value, ensure_ascii=False)
+                    for key, value in asdict(row).items()
+                }
+            )
+    lines = [
+        "# ALEA evaluation",
+        "",
+        f"Split **{metadata['split']}**",
+        "",
+        "| Mode | In-scope trials | Correctness | Selective accuracy | Coverage |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for mode, result in grouped.items():
+        fields = ["in_scope", "overall_correctness", "selective_accuracy", "coverage"]
+        lines.append(
+            f"| {mode} | " + " | ".join(str(result[key]) for key in fields) + " |"
+        )
+    lines += [
+        "",
+        "Correctness and coverage use the well-posed questions as denominator.",
+        "See results.json for clarification, abstention, and diagnostic metrics.",
+        "Wilson intervals are descriptive and only reported for one trial per family.",
+    ]
+    (output / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    pending = output / "results.json.tmp"
+    pending.write_text(
+        json.dumps(document, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    pending.replace(output / "results.json")
+
+
+def audit(settings: Settings, split: str) -> tuple[str, str, list[Case]]:
+    """Check references, family separation and verbatim question overlap."""
+    dev_hash, development = load_cases(
+        settings.evaluation.dataset_dir / "benchmark-dev.jsonl"
+    )
+    test_hash, heldout = load_cases(
+        settings.evaluation.dataset_dir / "benchmark-test.jsonl"
+    )
+    check_split(development, heldout)
+    fingerprint, concepts = load_corpus(settings.rag.course_path)
+    known = {concept.source_id for concept in concepts}
+    prompt_root = files("alea").joinpath("prompts")
+    prompts = [
+        item.read_text(encoding="utf-8")
+        for item in prompt_root.iterdir()
+        if item.name.endswith(".txt")
+    ]
+    if settings.model.prompt_path:
+        prompts.append(Path(settings.model.prompt_path).read_text(encoding="utf-8"))
+
+    def normalize(text: str) -> str:
+        return " ".join(re.findall(r"[^\W_]+", text.casefold()))
+
+    material = [normalize(concept.excerpt) for concept in concepts]
+    material.extend(normalize(prompt) for prompt in prompts)
+    heldout_questions = {normalize(case.question) for case in heldout}
+    for filename in ("exercises-dev.jsonl", "retrieval-dev.jsonl"):
+        fixture = settings.evaluation.dataset_dir / filename
+        if fixture.is_file() and any(
+            normalize(json.loads(line)["question"]) in heldout_questions
+            for line in fixture.read_text(encoding="utf-8").splitlines()
+        ):
+            raise ValueError("Held-out question overlaps a development fixture")
+    for case in [*development, *heldout]:
+        if set(case.sources) - known:
+            raise ValueError(f"Unresolved source annotations in {case.id}")
+        if any(normalize(case.question) in document for document in material):
+            raise ValueError(
+                f"Benchmark question is present in model context: {case.id}"
+            )
+    if split == "dev":
+        return fingerprint, dev_hash, development
+    return fingerprint, test_hash, heldout
+
+
+def run(
+    settings: Settings,
+    split: str,
+    modes: tuple[Mode, ...],
+    output: Path,
+    *,
+    resume: bool = False,
+) -> None:
+    if settings.model.backend == Backend.MOCK:
+        raise ValueError("Select a real provider for a measured benchmark")
+    knowledge, fingerprint, selected = audit(settings, split)
+    metadata = manifest(settings, split, fingerprint, knowledge, modes)
+    manifest_path = output / "manifest.json"
+    checkpoint_path = output / "predictions.partial.jsonl"
+    rows: list[Prediction] = []
+    if resume:
+        if (output / "results.json").exists():
+            raise ValueError("Evaluation already completed")
+        previous = json.loads(manifest_path.read_text(encoding="utf-8"))
+        normalized = json.loads(json.dumps(metadata))
+        if any(
+            previous.get(key) != value
+            for key, value in normalized.items()
+            if key != "timestamp_utc"
+        ):
+            raise ValueError("Run configuration or inputs changed since the checkpoint")
+        metadata["timestamp_utc"] = previous["timestamp_utc"]
+        if checkpoint_path.exists():
+            rows = [
+                Prediction(**json.loads(line))
+                for line in checkpoint_path.read_text(encoding="utf-8").splitlines()
+            ]
+    else:
+        output.mkdir(parents=True, exist_ok=False)
+        manifest_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    providers = {
+        mode: ChatProvider(settings, include_notes=mode != "C") for mode in modes
+    }
+    jobs: list[tuple[Case, Mode, int]] = []
+    rng = random.Random(settings.evaluation.seed)
+    for repetition in range(settings.evaluation.repetitions):
+        cases = selected.copy()
+        rng.shuffle(cases)
+        for case in cases:
+            order = list(modes)
+            rng.shuffle(order)
+            jobs.extend((case, mode, repetition) for mode in order)
+    expected = [
+        (case.id, mode, iteration) for case, mode, iteration in jobs[: len(rows)]
+    ]
+    if [(r.id, r.mode, r.repetition) for r in rows] != expected:
+        raise ValueError("Checkpoint rows do not match the planned run")
+    with checkpoint_path.open("a", encoding="utf-8") as checkpoint:
+        for case, mode, repetition in islice(jobs, len(rows), None):
+            row = predict(case, mode, repetition, settings, providers[mode])
+            if not rows and row.status == "backend_unavailable":
+                raise ValueError(
+                    f"Provider unavailable on the first case. {row.message}"
+                )
+            rows.append(row)
+            checkpoint.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
+            checkpoint.flush()
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    metadata["client_resource_usage"] = {
+        "max_rss": usage.ru_maxrss,
+        "rss_unit": "bytes" if sys.platform == "darwin" else "KiB",
+        "user_seconds": usage.ru_utime,
+        "system_seconds": usage.ru_stime,
+        "session": "resume_session_only" if resume else "entire_client_run",
+    }
+    _write_reports(output, rows, metadata)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--profile")
+    parser.add_argument("--split", choices=("dev", "test"), default="dev")
+    parser.add_argument("--mode", choices=MODES, action="append")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--audit",
+        action="store_true",
+        help="Check the corpus and splits offline without running inference.",
+    )
+    parser.add_argument("--set", action="append", nargs=2, default=[])
+    args = parser.parse_args()
+    try:
+        settings = load_settings(
+            args.config, profile=args.profile, overrides=dict(args.set)
+        )
+        if args.audit:
+            knowledge, fingerprint, cases = audit(settings, args.split)
+            print(
+                json.dumps(
+                    {
+                        "split": args.split,
+                        "questions": len(cases),
+                        "dataset_sha256": fingerprint,
+                        "knowledge_sha256": knowledge,
+                        "inference": False,
+                    }
+                )
+            )
+            return 0
+        if args.resume and args.output is None:
+            parser.error("--resume requires --output")
+        output = args.output or (
+            settings.evaluation.output_dir
+            / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+        )
+        run(
+            settings,
+            args.split,
+            tuple(dict.fromkeys(args.mode or MODES)),
+            output,
+            resume=args.resume,
+        )
+    except KeyboardInterrupt:
+        return 130
+    except (OSError, ValueError, KeyError) as error:
+        parser.error(str(error))
+    print(output)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 HEADING = re.compile(r"## ([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+) — (.+)")
-FIELD = re.compile(r"- (Source|Verification|Applicability|Formula|Related): (.+)")
+FIELD = re.compile(
+    r"- (Source|Verification|Applicability|Formula|Related|Document|Page|Tools): (.+)"
+)
 
 
 @dataclass(frozen=True)
@@ -20,6 +22,9 @@ class Concept:
     formula: str
     related: tuple[str, ...]
     excerpt: str
+    document: str = ""
+    page: str = ""
+    tools: tuple[str, ...] = ()
 
 
 def parse_markdown(document: str, filename: str) -> list[Concept]:
@@ -56,6 +61,15 @@ def parse_markdown(document: str, filename: str) -> list[Concept]:
         for key in ("Source", "Verification", "Applicability"):
             if not metadata.get(key):
                 raise ValueError(f"Missing {key} for {source_id} in {filename}")
+        verification = metadata["Verification"]
+        if verification not in {"verified", "provisional"}:
+            raise ValueError(f"Invalid verification status for {source_id}")
+        if verification == "verified" and not all(
+            metadata.get(key) for key in ("Document", "Page", "Formula")
+        ):
+            raise ValueError(
+                f"Verified concept requires document, page and formula: {source_id}"
+            )
         excerpt = "\n".join(lines).strip()
         related = tuple(x.strip() for x in metadata.get("Related", "").split(",") if x)
         concepts.append(
@@ -69,6 +83,11 @@ def parse_markdown(document: str, filename: str) -> list[Concept]:
                 metadata.get("Formula", ""),
                 related,
                 excerpt,
+                metadata.get("Document", ""),
+                metadata.get("Page", ""),
+                tuple(
+                    t.strip() for t in metadata.get("Tools", "").split(",") if t.strip()
+                ),
             )
         )
     return concepts
@@ -76,7 +95,22 @@ def parse_markdown(document: str, filename: str) -> list[Concept]:
 
 def load_corpus(path: Path) -> tuple[str, list[Concept]]:
     """Hash relative names and exact bytes of the same snapshot used for parsing."""
-    files = sorted(path.rglob("*.md")) if path.is_dir() else [path]
+    if not path.exists():
+        if path.suffix.lower() == ".md":
+            raise FileNotFoundError(path)
+        return hashlib.sha256(b"").hexdigest(), []
+    if path.is_dir():
+        files = sorted(
+            file
+            for file in path.rglob("*.md")
+            if file.is_file()
+            and not file.is_symlink()
+            and "sources" not in file.relative_to(path).parts
+        )
+    else:
+        if path.suffix.lower() != ".md":
+            raise ValueError("Knowledge input must be Markdown or a directory")
+        files = [path]
     base = path if path.is_dir() else path.parent
     digest = hashlib.sha256()
     concepts: list[Concept] = []
@@ -92,6 +126,4 @@ def load_corpus(path: Path) -> tuple[str, list[Concept]]:
                 raise ValueError(f"Duplicate source ID: {concept.source_id}")
             ids.add(concept.source_id)
             concepts.append(concept)
-    if not concepts:
-        raise ValueError(f"No concept headings in {path}")
     return digest.hexdigest(), concepts

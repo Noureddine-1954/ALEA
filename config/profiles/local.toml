@@ -1,0 +1,8 @@
+[model]
+backend = "local_llama"
+id = "Qwen3-0.6B"
+quantization = "Q4_K_M"
+base_url = "http://127.0.0.1:8080/v1"
+structured_output = "json_schema"
+send_seed = true
+billable = false

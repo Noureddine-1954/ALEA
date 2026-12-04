@@ -41,7 +41,8 @@ def test_dice(question: str, result: Fraction, calls: int) -> None:
     assert answer.status == "solved" and answer.result == result
     assert answer.attempts == 1 and len(answer.trace) == calls
     assert all(
-        c.verified and c.source.verification == "provisional" for c in answer.trace
+        c.verified and (c.source is None or c.source.verification == "provisional")
+        for c in answer.trace
     )
     packet = json.loads(render(answer, structured=True))
     assert packet["result"] == {
@@ -129,7 +130,7 @@ def test_fraction_literal_and_final_step_selection() -> None:
         (BIASED, "needs_clarification", 1),
         ("", "needs_clarification", 0),
         ("variance", "unsupported", 1),
-        ("zzxyyqq", "unsupported", 0),
+        ("zzxyyqq", "unsupported", 1),
     ],
 )
 def test_terminal_outcomes(question: str, status: str, attempts: int) -> None:

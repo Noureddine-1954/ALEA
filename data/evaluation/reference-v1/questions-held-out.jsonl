@@ -1,0 +1,94 @@
+{"id":"REF-palindrome","language":"en","question":"How many six-letter palindromes can be written using exactly the available alphabet {A,B,C,D}, with repeats allowed?"}
+{"id":"REF-leading-zero","language":"fr","question":"Combien de nombres à quatre chiffres ont tous leurs chiffres dans {0,1,2,3}, avec répétition autorisée ?"}
+{"id":"REF-word-mismatch","language":"en","question":"Among length-seven binary words, how many differ from their reversal?"}
+{"id":"REF-empty-word","language":"fr","question":"Quel est le nombre de mots de longueur zéro sur un alphabet vide ?"}
+{"id":"REF-twocolor-neighbor","language":"en","question":"Place two identical copper tiles and three identical zinc tiles in a line so that no copper tiles touch. How many layouts exist?"}
+{"id":"REF-word-first-type","language":"fr","question":"Combien de suites du multiensemble {A,A,B,B,C,D} commencent par B ?"}
+{"id":"REF-multiset-bijection","language":"en","question":"Explain why treating identical beads as labeled and dividing by the product of multiplicity factorials gives the count of linear orders."}
+{"id":"REF-two-blocks","language":"fr","question":"Dans les mots composés de deux A, trois B et un C, combien ont tous les B consécutifs ?"}
+{"id":"REF-positive-allocation","language":"fr","question":"Répartir dix jetons identiques entre quatre boîtes nommées, chacune recevant au moins un jeton. Combien de répartitions ?"}
+{"id":"REF-capacity-one","language":"en","question":"Distribute seven identical coupons among three named folders. The red folder can receive at most two; the others have no cap. How many distributions are possible?"}
+{"id":"REF-infer-multiset","language":"fr","question":"On choisit cinq pâtisseries parmi trois sortes disponibles en quantité illimitée. L’ordre d’achat ne compte pas. Identifiez le modèle de comptage."}
+{"id":"REF-multinomial-scaling","language":"en","question":"Find the coefficient of u²v²w in (u−2v+3w)^5."}
+{"id":"REF-multinomial-sign","language":"fr","question":"Sans calculer sa valeur, expliquez le signe du coefficient de a²b³c² dans (a−b+c)^7."}
+{"id":"REF-multinomial-sum","language":"en","question":"The coefficients of (2u+v+w)^4 are added together. What is the sum?"}
+{"id":"REF-event-atoms","language":"fr","question":"Dans Ω={a,b,c,d,e}, A={a,b,d} et B={b,c,d}. Donnez le contenu des quatre régions du diagramme de Venn, y compris l’extérieur."}
+{"id":"REF-set-demorgan","language":"en","question":"Which event equals the complement of A union B? Prove the equality by reasoning about an elementary outcome."}
+{"id":"REF-disjoint-test","language":"fr","question":"Sur Ω={1,2,3,4,5}, A désigne les nombres pairs et B les multiples de trois. Ces événements sont-ils incompatibles ? Justifiez par leurs ensembles."}
+{"id":"REF-disjoint-codes","language":"fr","question":"Deux incidents A et B sont incompatibles. Leurs probabilités valent 1/6 et 1/4. Calculez la probabilité d’au moins un incident."}
+{"id":"REF-recover-overlap","language":"en","question":"The probabilities of two train services being late are 1/4 and 1/3. The probability that at least one is late is 1/2. Find the chance both are late."}
+{"id":"REF-exclusive-one","language":"fr","question":"P(A)=2/5, P(B)=1/2 et P(A∩B)=1/5. Quelle est la probabilité qu’exactement l’un des deux événements se réalise ?"}
+{"id":"REF-conditional-lattice","language":"fr","question":"Un entier uniforme de 1 à 24 est connu divisible par 4. Quelle est la probabilité qu’il soit aussi divisible par 6 ?"}
+{"id":"REF-table-row","language":"en","question":"Among 40 day-shift items 6 are rejected; among 25 night-shift items 5 are rejected. Construct the two-by-two table and identify the cell and denominator for P(rejected given night shift)."}
+{"id":"REF-conditional-contained","language":"fr","question":"A est inclus dans B, A a une probabilité strictement positive. Calculez P(B sachant A)."}
+{"id":"REF-filter-joint","language":"en","question":"One quarter of inspection records are flagged. Of the flagged records, 2/7 are delayed. What fraction of all records are both flagged and delayed?"}
+{"id":"REF-opposite-joint","language":"fr","question":"P(A)=3/7 et P(B sachant A)=2/9. Calculez P(A∩Bᶜ)."}
+{"id":"REF-reverse-insufficient","language":"en","question":"Why is P(A given B) multiplied by P(B), rather than by P(A), when recovering the joint probability?"}
+{"id":"REF-stopped-path","language":"fr","question":"Une pièce équilibrée est lancée. On s’arrête sur pile; sur face, on relance une seule fois une pièce équilibrée indépendante. Décrivez les feuilles de l’arbre avec leurs masses."}
+{"id":"REF-path-inverse","language":"en","question":"A two-edge path has probability 3/20 and its first edge has probability 3/5. Find the conditional mass on its second edge."}
+{"id":"REF-path-rule","language":"fr","question":"Dans un arbre, faut-il supposer l’indépendance des branches successives pour multiplier les probabilités portées sur un chemin ?"}
+{"id":"REF-two-success-leaves","language":"en","question":"A permit is approved immediately with probability 1/4, denied permanently with probability 1/2, and referred otherwise. A referred permit is approved with conditional probability 2/3. What is the final chance of approval?"}
+{"id":"REF-paired-draw-map","language":"en","question":"Choose independently a number from {0,1} and from {0,1,2}, each uniformly. Give the distribution of their sum."}
+{"id":"REF-nonuniform-group","language":"fr","question":"Quatre états A,B,C,D ont pour masses 1/10, 2/10, 3/10, 4/10. Une variable vaut 0 sur A et D, 1 sur B et 3 sur C. Donnez les positions et hauteurs des bâtons de sa loi."}
+{"id":"REF-square-transform","language":"en","question":"A variable gives probability 1/4 to each of −2, −1, 1, and 3. What are the support and masses of its square?"}
+{"id":"REF-unknown-value","language":"fr","question":"Une variable vaut 4 avec probabilité 2/3 et b sinon. Son espérance est 3. Trouvez b."}
+{"id":"REF-expectation-no-ind","language":"en","question":"Do dependent finite random variables satisfy E[X+Y]=E[X]+E[Y]? Explain."}
+{"id":"REF-average-units","language":"fr","question":"Un trajet dure 8 minutes avec probabilité 3/4 et 20 minutes sinon. Donnez sa durée moyenne en minutes."}
+{"id":"REF-break-even","language":"en","question":"An entry costs 6 credits. A gross payout of 24 credits is received on success and zero otherwise. What success probability makes expected net gain zero?"}
+{"id":"REF-net-mean","language":"fr","question":"Une activité coûte 4 €. Elle rembourse 10 € avec probabilité 1/3 et 2 € sinon. Calculez le gain net moyen en euros."}
+{"id":"REF-net-event","language":"en","question":"An entry costs 8 units and pays gross amounts 3, 8 or 14. Which payout corresponds to breaking even and which corresponds to a positive net gain?"}
+{"id":"REF-binomial-model","language":"fr","question":"Six capteurs indépendants réussissent un test avec la même probabilité 3/5. Identifiez la loi du nombre de capteurs qui échouent et ses paramètres."}
+{"id":"REF-binomial-exact","language":"en","question":"Each of five independent seeds germinates with probability 2/3. What is the probability that exactly two germinate?"}
+{"id":"REF-binomial-nonconstant","language":"fr","question":"On cumule les réussites de trois essais indépendants de paramètres 1/2, 1/3 et 1/5. Une loi binomiale à paramètre commun décrit-elle cette construction ? Expliquez le modèle adapté."}
+{"id":"REF-binomial-ends","language":"en","question":"Three independent attempts each succeed with probability 3/4. Find the probability of at most one success."}
+{"id":"REF-binomial-middle","language":"fr","question":"Quatre épreuves de Bernoulli indépendantes ont p=1/2. Quelle est la probabilité d’avoir strictement entre zéro et quatre succès ?"}
+{"id":"REF-binomial-zero","language":"en","question":"A binomial count has six trials and success probability zero. What is the probability of at least one success?"}
+{"id":"REF-hyper-params","language":"en","question":"A curator uniformly chooses a subset of four objects from twelve, of which five are ceramics. Identify the distribution and parameters for the number of ceramics chosen."}
+{"id":"REF-hyper-impossible","language":"fr","question":"Un stock de neuf pièces ne contient que deux pièces conformes. On en prélève cinq sans remise. Quelle masse porte le résultat trois pièces conformes ?"}
+{"id":"REF-hyper-exact","language":"en","question":"A drawer contains three labeled brass keys and four labeled iron keys. Three distinct keys are selected uniformly. What is the probability exactly one is brass?"}
+{"id":"REF-hyper-zero-tail","language":"fr","question":"On choisit quatre œuvres parmi dix, dont trois miniatures, uniformément sans remise. Quelle est la probabilité d’inclure au moins une miniature ?"}
+{"id":"REF-hyper-all","language":"en","question":"A uniform subset of size five is drawn from seven disks, three etched and four plain. What probability mass lies at exactly one or two etched disks?"}
+{"id":"REF-hyper-support","language":"fr","question":"Une vitrine contient huit affiches, dont six signées. On en sélectionne cinq distinctes. Donnez les valeurs possibles du nombre d’affiches signées dans la sélection."}
+{"id":"REF-density-normalize","language":"en","question":"On [0,2], a density is f(x)=cx and it is zero outside. Determine c."}
+{"id":"REF-density-piecewise","language":"fr","question":"Sur [0,1], une densité vaut c, et sur (1,3] elle vaut 2c. Donnez la probabilité de (1,3]."}
+{"id":"REF-density-point","language":"en","question":"An absolutely continuous variable has density value 5 at x=1. What is P(X=1)?"}
+{"id":"REF-density-tilt-plot","language":"fr","question":"La densité vaut 2x sur [0,1]. Décrivez le tracé et la zone pour P(X≤1/2), et donnez l’aire."}
+{"id":"REF-density-derived-cdf","language":"en","question":"A density is f(x)=3x² on [0,1] and zero elsewhere. Find the whole CDF."}
+{"id":"REF-uniform-cdf-clipped","language":"fr","question":"X est uniforme sur [3,9]. Donnez F(12)."}
+{"id":"REF-uniform-cdf-invert","language":"en","question":"X is uniform on [−2,6]. For which x does F(x)=3/8?"}
+{"id":"REF-uniform-cdf-plot","language":"fr","question":"Décrivez tous les segments de la courbe de répartition d’une loi uniforme sur [−3,1], avec les points de raccordement."}
+{"id":"REF-uniform-cdf-slope","language":"en","question":"Why is the cumulative curve of a uniform law linear strictly inside its support, and flat outside?"}
+{"id":"REF-uniform-width-from-var","language":"en","question":"The variance of a uniform law on an interval is 3. Find the length of the interval."}
+{"id":"REF-uniform-comparison","language":"fr","question":"Comparez les variances de U[−8,−2] et U[4,10]. Expliquez la comparaison sans calcul intégral."}
+{"id":"REF-uniform-scale-var","language":"en","question":"If X is uniform on [0,2] and Y=3X+10, what is Var(Y)?"}
+{"id":"REF-uniform-marker","language":"fr","question":"Sur une densité uniforme sur [0,12], indiquez où placer les repères de moyenne et de moyenne ± un écart type."}
+{"id":"REF-exp-window","language":"en","question":"A waiting time is exponential with rate 2. Find P(1<T<3)."}
+{"id":"REF-exp-memoryless","language":"fr","question":"Une durée exponentielle a un taux de 3 par jour. Sachant qu’elle dépasse deux jours, quelle est la probabilité qu’elle dépasse encore un demi-jour ?"}
+{"id":"REF-exp-small-tail","language":"en","question":"An exponential clock has rate 1. Find the probability it exceeds 30, giving three significant digits or an exact expression."}
+{"id":"REF-exp-area-plot","language":"fr","question":"Pour une exponentielle de taux 1, quelle partie du graphe de densité représente P(2<T≤4) ? Donnez aussi la probabilité sous forme exacte."}
+{"id":"REF-exp-var-direct","language":"en","question":"What is the variance in squared days of an exponential duration with rate 3/2 per day?"}
+{"id":"REF-exp-var-unit","language":"fr","question":"Une durée exponentielle a un écart type de 30 minutes. Calculez sa variance en heures carrées."}
+{"id":"REF-exp-var-infer","language":"en","question":"A waiting time is exponential and has variance 16 seconds squared. What is its rate in inverse seconds?"}
+{"id":"REF-exp-var-doubles","language":"fr","question":"Si le taux d’une exponentielle est divisé par deux, par quel facteur la variance change-t-elle ? Pourquoi ?"}
+{"id":"REF-normal-mean-cdf","language":"en","question":"For a normal random variable with mean 17 and variance 25, what is the CDF value at 17?"}
+{"id":"REF-normal-standardized","language":"fr","question":"X est normale de moyenne 10 et de variance 4. Calculez P(X≤13)."}
+{"id":"REF-normal-reflect-cdf","language":"en","question":"For a normal law centered at μ, express F(μ−d) in terms of F(μ+d) for d>0."}
+{"id":"REF-normal-cdf-plot","language":"fr","question":"Décrivez l’allure de F pour une normale de moyenne −2 et d’écart type 3. Indiquez son point d’inflexion et ses limites."}
+{"id":"REF-normal-center-area","language":"en","question":"Heights have a normal law with mean 160 and standard deviation 10. What fraction lies between 150 and 170?"}
+{"id":"REF-normal-outside-area","language":"fr","question":"Une mesure est normale de moyenne 4 et d’écart type 2. Quelle est la probabilité que sa distance à 4 dépasse 5 ?"}
+{"id":"REF-normal-remote-tail","language":"en","question":"A standard normal value exceeds 7 with what probability? Give three significant digits or an exact tail expression."}
+{"id":"REF-normal-interval-plot","language":"fr","question":"Pour une normale de moyenne 0 et variance 1, identifiez la zone qui représente P(−1<X<2) et écrivez sa masse avec Φ."}
+{"id":"REF-committee-label","language":"fr","question":"Choisissez trois membres parmi sept et nommez exactement un des trois rapporteur. Combien de résultats distincts permettent ce procédé ?"}
+{"id":"REF-support-recover","language":"fr","question":"X suit une loi uniforme d’espérance 4 et de variance 3. Calculez P(X>5)."}
+{"id":"REF-challenge-word-context","language":"en","question":"A ticket number uses three of the six digits 1 through 6. How many ticket numbers can be made?"}
+{"id":"REF-challenge-payment-language","language":"fr","question":"Un concours coûte 5 €. La brochure dit « gain : 12 € » si on gagne. Quel est alors le bénéfice net ?"}
+{"id":"REF-challenge-union-overmass","language":"en","question":"On one probability space P(A)=1/5, P(B)=2/5 and P(A∩B)=3/10. Find P(A∪B)."}
+{"id":"REF-challenge-reversed-bounds","language":"fr","question":"Dans la convention où a est la borne inférieure et b la borne supérieure de U[a,b], on pose a=4 et b=−2. Donnez la densité de cette loi telle qu’elle est paramétrée."}
+{"id":"REF-challenge-missing-population","language":"fr","question":"Un sac contient exactement quatre billes jaunes et des billes violettes. Trois billes sont tirées uniformément sans remise. Calculez la probabilité d’obtenir exactement une jaune."}
+{"id":"REF-challenge-missing-scale","language":"en","question":"A normally distributed measurement has mean 30. What proportion exceeds 35?"}
+{"id":"REF-challenge-chemical-example","language":"fr","question":"Équilibrez l’équation Fe + O₂ → Fe₂O₃ et indiquez les coefficients entiers."}
+{"id":"REF-challenge-matrix-proof","language":"en","question":"Prove that every real symmetric matrix is orthogonally diagonalizable."}
+{"id":"REF-palindrome-variant","language":"fr","question":"Sur l’alphabet A, B, C et D, combien de mots de six lettres se lisent de la même façon dans les deux sens ? Les répétitions sont autorisées."}
+{"id":"REF-recover-overlap-variant","language":"fr","question":"Deux trains ont des probabilités de retard de 1/4 et 1/3. Sachant que la probabilité qu’au moins un soit en retard vaut 1/2, calculez la probabilité de deux retards."}
+{"id":"REF-hyper-zero-tail-variant","language":"en","question":"Four artworks are chosen uniformly without replacement from ten, three of them miniatures. What is the chance the selection has one or more miniatures?"}
+{"id":"REF-path-inverse-variant","language":"fr","question":"Un chemin de deux arêtes a une masse de 3/20 et sa première arête est de probabilité 3/5. Quelle probabilité conditionnelle doit porter la deuxième arête ?"}

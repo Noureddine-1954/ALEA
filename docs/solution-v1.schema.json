@@ -1,0 +1,1005 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/Solution",
+  "$defs": {
+    "Solution": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "enum": [
+            "1.0"
+          ]
+        },
+        "question": {
+          "type": "string"
+        },
+        "language": {
+          "enum": [
+            "fr",
+            "en"
+          ]
+        },
+        "status": {
+          "enum": [
+            "solved",
+            "partially_solved",
+            "ambiguous",
+            "insufficient_information",
+            "invalid_premises",
+            "out_of_scope",
+            "execution_failure"
+          ]
+        },
+        "concepts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mathematical_model": {
+          "$ref": "#/$defs/MathematicalModel"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Step"
+          }
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "$ref": "#/$defs/Interval"
+            },
+            {
+              "$ref": "#/$defs/Collection"
+            },
+            {
+              "$ref": "#/$defs/Table"
+            },
+            {
+              "$ref": "#/$defs/Distribution"
+            },
+            {
+              "$ref": "#/$defs/Statement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "answer_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "enum": [
+            "authorized_tool",
+            "model",
+            "model_with_sources",
+            "none"
+          ]
+        },
+        "verification": {
+          "enum": [
+            "calculation_checked",
+            "unverified",
+            "incomplete",
+            "failed"
+          ]
+        },
+        "interpretation": {
+          "enum": [
+            "unverified"
+          ]
+        },
+        "retrieved": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          }
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "issue": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "graphs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Curve"
+              },
+              {
+                "$ref": "#/$defs/MassPlot"
+              },
+              {
+                "$ref": "#/$defs/Region"
+              },
+              {
+                "$ref": "#/$defs/Comparison"
+              },
+              {
+                "$ref": "#/$defs/Histogram"
+              },
+              {
+                "$ref": "#/$defs/Tree"
+              }
+            ]
+          }
+        },
+        "resources": {
+          "$ref": "#/$defs/Resources"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "execution_status": {
+          "enum": [
+            "solved",
+            "unsupported",
+            "needs_clarification",
+            "backend_unavailable",
+            "resource_limit",
+            "validation_failed",
+            "internal_error"
+          ]
+        },
+        "extensions": {
+          "type": "array",
+          "maxItems": 0
+        }
+      },
+      "required": [
+        "schema_version",
+        "question",
+        "language",
+        "status",
+        "concepts",
+        "assumptions",
+        "mathematical_model",
+        "steps",
+        "result",
+        "answer_ref",
+        "origin",
+        "verification",
+        "interpretation",
+        "retrieved",
+        "citations",
+        "issue",
+        "warnings",
+        "limitations",
+        "graphs",
+        "resources",
+        "provider",
+        "model_id",
+        "attempts",
+        "execution_status",
+        "extensions"
+      ],
+      "additionalProperties": false
+    },
+    "MathematicalModel": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "grounding_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "formula": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parameters": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Parameter"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "target",
+        "unit",
+        "evidence",
+        "grounding_source",
+        "formula",
+        "parameters"
+      ],
+      "additionalProperties": false
+    },
+    "Expression": {
+      "type": "object",
+      "properties": {
+        "notation": {
+          "enum": [
+            "math",
+            "latex"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "notation",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "Parameter": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "$ref": "#/$defs/Approximation"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Parameter"
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "Rational": {
+      "type": "object",
+      "properties": {
+        "numerator": {
+          "type": "integer"
+        },
+        "denominator": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "additionalProperties": false
+    },
+    "Approximation": {
+      "type": "object",
+      "properties": {
+        "decimal": {
+          "type": "string"
+        },
+        "rounding": {
+          "enum": [
+            "binary64-shortest",
+            "rounded",
+            "unspecified"
+          ]
+        },
+        "absolute_tolerance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "decimal",
+        "rounding",
+        "absolute_tolerance"
+      ],
+      "additionalProperties": false
+    },
+    "Step": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "integer"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "parameters": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Parameter"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "formula": {
+          "$ref": "#/$defs/Expression"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "citation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "$ref": "#/$defs/Interval"
+            },
+            {
+              "$ref": "#/$defs/Collection"
+            },
+            {
+              "$ref": "#/$defs/Table"
+            },
+            {
+              "$ref": "#/$defs/Distribution"
+            },
+            {
+              "$ref": "#/$defs/Statement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "attempt",
+        "tool",
+        "version",
+        "parameters",
+        "formula",
+        "dependencies",
+        "citation",
+        "result",
+        "checked",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "Quantity": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "probability",
+            "count",
+            "moment",
+            "density",
+            "scalar"
+          ]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "$ref": "#/$defs/Approximation"
+            },
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "$ref": "#/$defs/Exceptional"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "Exceptional": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "undefined",
+            "positive_infinity",
+            "negative_infinity"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "Interval": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "interval"
+          ]
+        },
+        "lower": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "$ref": "#/$defs/Approximation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "upper": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "$ref": "#/$defs/Approximation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "include_lower": {
+          "type": "boolean"
+        },
+        "include_upper": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "lower",
+        "upper",
+        "include_lower",
+        "include_upper"
+      ],
+      "additionalProperties": false
+    },
+    "Collection": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "set",
+            "sequence"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/$defs/Rational"
+              },
+              {
+                "$ref": "#/$defs/Approximation"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "Table": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "table"
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "$ref": "#/$defs/Rational"
+                },
+                {
+                  "$ref": "#/$defs/Approximation"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "columns",
+        "rows"
+      ],
+      "additionalProperties": false
+    },
+    "Distribution": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "distribution"
+          ]
+        },
+        "masses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "masses"
+      ],
+      "additionalProperties": false
+    },
+    "Point": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "$ref": "#/$defs/Approximation"
+            }
+          ]
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "$ref": "#/$defs/Approximation"
+            }
+          ]
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "Statement": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "theory",
+            "decision",
+            "model_text"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "Citation": {
+      "type": "object",
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "string"
+        },
+        "verification": {
+          "type": "string"
+        },
+        "document": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "file",
+        "provenance",
+        "verification",
+        "document",
+        "page"
+      ],
+      "additionalProperties": false
+    },
+    "Curve": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "pdf",
+            "cdf",
+            "convergence"
+          ]
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "points"
+      ],
+      "additionalProperties": false
+    },
+    "MassPlot": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "pmf"
+          ]
+        },
+        "law": {
+          "$ref": "#/$defs/Distribution"
+        }
+      },
+      "required": [
+        "kind",
+        "law"
+      ],
+      "additionalProperties": false
+    },
+    "Region": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "shaded_region"
+          ]
+        },
+        "density": {
+          "$ref": "#/$defs/Curve"
+        },
+        "interval": {
+          "$ref": "#/$defs/Interval"
+        }
+      },
+      "required": [
+        "kind",
+        "density",
+        "interval"
+      ],
+      "additionalProperties": false
+    },
+    "Comparison": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "comparison"
+          ]
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Curve"
+          }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "series",
+        "labels"
+      ],
+      "additionalProperties": false
+    },
+    "Histogram": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "histogram"
+          ]
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/$defs/Rational"
+              },
+              {
+                "$ref": "#/$defs/Approximation"
+              }
+            ]
+          }
+        },
+        "counts": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "edges",
+        "counts"
+      ],
+      "additionalProperties": false
+    },
+    "Tree": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "probability_tree"
+          ]
+        },
+        "root": {
+          "type": "string"
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Branch"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "root",
+        "branches"
+      ],
+      "additionalProperties": false
+    },
+    "Branch": {
+      "type": "object",
+      "properties": {
+        "parent": {
+          "type": "string"
+        },
+        "child": {
+          "type": "string"
+        },
+        "conditional_mass": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "$ref": "#/$defs/Approximation"
+            }
+          ]
+        }
+      },
+      "required": [
+        "parent",
+        "child",
+        "conditional_mass"
+      ],
+      "additionalProperties": false
+    },
+    "Resources": {
+      "type": "object",
+      "properties": {
+        "knowledge_enabled": {
+          "type": "boolean"
+        },
+        "knowledge_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authorized_tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "corpus_hash": {
+          "type": "string"
+        },
+        "policy": {
+          "enum": [
+            "verified",
+            "experimental"
+          ]
+        }
+      },
+      "required": [
+        "knowledge_enabled",
+        "knowledge_count",
+        "authorized_tools",
+        "candidates",
+        "corpus_hash",
+        "policy"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
