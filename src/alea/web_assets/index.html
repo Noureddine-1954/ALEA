@@ -1,47 +1,122 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ALEA · Atelier de probabilités</title>
-<link rel="stylesheet" href="/style.css">
-<script defer src="/app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8faf9">
+  <title>ALEA · Atelier de probabilités</title>
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/vendor/katex/katex.min.js"></script>
+  <script defer src="/math.js"></script>
+  <script defer src="/app.js"></script>
 </head>
 <body>
-<header><div class="shell masthead"><strong>ALEA</strong><span>ENSA Khouribga · MGSI</span></div></header>
-<main class="shell">
-  <div class="intro">
-    <h1 id="title">Atelier de probabilités</h1>
-    <p id="subtitle">Comprendre l’incertitude. Calculer avec rigueur.</p>
-  </div>
-  <div class="workspace">
-    <form id="exercise" class="panel">
-      <div class="form-head">
-        <label for="question" id="question-label">Énoncé</label>
-        <select id="language" aria-label="Langue / Language">
-          <option value="fr">Français</option><option value="en">English</option>
-        </select>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 40 40"><path d="M20 3.5 34.3 11.75V28.25L20 36.5 5.7 28.25v-16.5Z"/><path d="m5.7 28.25 14.3-8.25 14.3 8.25M20 3.5V20"/><circle cx="20" cy="20" r="2.7" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="panel-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></symbol>
+  <symbol id="plus-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></symbol>
+  <symbol id="chat-icon" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.4-3.1A7.5 7.5 0 1 1 20 11.5Z"/></symbol>
+  <symbol id="bars-icon" viewBox="0 0 24 24"><path d="M4 19h16M7 15v-4m5 4V5m5 10V8"/></symbol>
+  <symbol id="curve-icon" viewBox="0 0 24 24"><path d="M3 18h18M4 15c3.5 0 4.5-8 8-8s4.5 8 8 8M12 7v11" stroke-linecap="round"/></symbol>
+  <symbol id="book-icon" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1v13c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1Zm0 0v13"/></symbol>
+  <symbol id="tune-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--panel)"/><circle cx="15" cy="17" r="2" fill="var(--panel)"/></symbol>
+  <symbol id="arrow-icon" viewBox="0 0 24 24"><path d="M12 20V5m-6 6 6-6 6 6"/></symbol>
+  <symbol id="east-icon" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="stop-icon" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="theme-icon" viewBox="0 0 24 24"><path d="M19 15A7.5 7.5 0 0 1 9 5a7.5 7.5 0 1 0 10 10Z"/></symbol>
+  <symbol id="more-icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></symbol>
+  <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M15 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="edit-icon" viewBox="0 0 24 24"><path d="m5 15-1 5 5-1L20 8l-4-4Zm8-8 4 4"/></symbol>
+  <symbol id="retry-icon" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5m10-1A7 7 0 0 0 7 7L4 12m16 0-3 5a7 7 0 0 1-12-4"/></symbol>
+  <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 4v10m-4-4 4 4 4-4M5 15v4h14v-4"/></symbol>
+  <symbol id="check-icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+</svg>
+<div class="app">
+  <button class="scrim" id="scrim" type="button" aria-label="Fermer le menu" hidden></button>
+  <aside class="sidebar" id="sidebar" aria-label="Navigation">
+    <div class="sidebar-head"><a href="#chat" class="identity"><svg class="brand-icon"><use href="#mark"/></svg><span>ALEA</span></a>
+      <button class="icon-button sidebar-close" id="close-sidebar" type="button" aria-label="Fermer le menu" title="Fermer le menu"><svg><use href="#panel-icon"/></svg></button></div>
+    <button class="side-new" id="new-chat" type="button"><svg><use href="#plus-icon"/></svg><span data-i="new">Nouvelle conversation</span></button>
+    <div class="search"><svg><use href="#search-icon"/></svg><input id="search" type="search" aria-label="Rechercher" placeholder="Rechercher"></div>
+    <nav class="side-nav">
+      <button class="nav-link" data-view="chat"><svg><use href="#chat-icon"/></svg><span data-i="conversations">Conversations</span></button>
+      <button class="nav-link" data-view="experiments"><svg><use href="#bars-icon"/></svg><span data-i="experiments">Expériences</span></button>
+      <button class="nav-link" data-view="reliability"><svg><use href="#curve-icon"/></svg><span data-i="reliability">Fiabilité</span></button>
+      <button class="nav-link" data-view="library"><svg><use href="#book-icon"/></svg><span data-i="library">Cours et outils</span></button>
+    </nav>
+    <section class="recent" aria-labelledby="recent-label"><h2 id="recent-label" data-i="recent">Historique</h2><div id="history"></div></section>
+    <button class="nav-link settings-link" id="open-settings-side"><svg><use href="#tune-icon"/></svg><span data-i="settings">Paramètres</span></button>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <button id="toggle-sidebar" class="icon-button open-sidebar" type="button" aria-label="Afficher le menu" title="Afficher le menu"><svg><use href="#panel-icon"/></svg></button>
+        <span id="view-title">Atelier de probabilités</span>
       </div>
-      <textarea id="question" rows="9" required placeholder="Saisissez un exercice de probabilités…"></textarea>
-      <div id="demo-row" hidden><label for="demo" id="demo-label">Exemples</label>
-      <select id="demo"><option value="">Choisir un exemple</option></select></div>
-      <fieldset>
-        <legend id="resources-label">Ressources</legend>
-        <label><input type="checkbox" id="knowledge" checked> <span id="knowledge-label">Notes de cours</span></label>
-        <label><input type="checkbox" id="tools" checked> <span id="tools-label">Outils mathématiques</span></label>
-        <label><input type="checkbox" id="graphs"> <span id="graphs-label">Graphiques</span></label>
-      </fieldset>
-      <button id="submit" type="submit" disabled>Résoudre</button>
-      <p id="profile" class="meta"></p>
-    </form>
-    <section class="panel" aria-labelledby="result-label">
-      <div class="form-head"><h2 id="result-label">Solution</h2>
-      <button id="save" type="button" class="secondary" disabled>Exporter JSON</button></div>
-      <p id="status" role="status">Saisissez un énoncé pour commencer.</p>
-      <pre id="result" hidden></pre>
-      <div id="visuals"></div>
+      <div class="topbar-actions">
+        <span class="profile-label" id="profile-label"></span>
+        <button id="theme" class="icon-button" type="button" aria-label="Changer le thème" title="Changer le thème"><svg><use href="#theme-icon"/></svg></button>
+        <button id="open-settings" class="icon-button" type="button" aria-label="Paramètres" title="Paramètres"><svg><use href="#tune-icon"/></svg></button>
+      </div>
+    </header>
+    <section id="chat-view" class="chat-view empty">
+      <div id="thread" class="thread" aria-label="Conversation">
+        <div class="welcome" id="welcome">
+          <span class="hero-logo"><svg class="brand-icon"><use href="#mark"/></svg></span>
+          <h1 data-i="welcome">Explorons les probabilités.</h1>
+          <p data-i="intro">Posez un problème, suivez le calcul, vérifiez le résultat.</p>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+      <div class="compose-area">
+        <form class="composer" id="composer">
+          <div class="edit-indicator" id="edit-indicator" hidden><span data-i="editing">Modification de la question</span><button id="cancel-edit" type="button" data-i="cancel">Annuler</button></div>
+          <label class="sr-only" for="question" data-i="question">Votre question</label>
+          <textarea id="question" rows="2" placeholder="Écrivez une question de probabilités…" required></textarea>
+          <div class="compose-actions">
+            <div class="compose-options"><button type="button" id="compose-settings" class="composer-control"><svg><use href="#tune-icon"/></svg><span data-i="resources">Ressources</span></button><button type="button" id="quick-graphs" class="composer-control" aria-pressed="false"><svg><use href="#curve-icon"/></svg><span data-i="graphs">Graphiques</span></button></div>
+            <button class="send" id="send" type="submit" aria-label="Envoyer" disabled><svg><use href="#arrow-icon"/></svg></button>
+            <button class="send" id="stop" type="button" aria-label="Arrêter" hidden><svg><use href="#stop-icon"/></svg></button>
+          </div>
+        </form>
+        <p class="compose-note" id="compose-note" data-i="note">Vérifiez les hypothèses qui guident le calcul.</p>
+        <p id="announcement" class="sr-only" role="status"></p>
+        <div class="suggestions" id="suggestions"></div>
+      </div>
     </section>
+    <section class="secondary" id="experiments-view" hidden><h1 data-i="experiments">Expériences</h1><p id="retrieval-caption"></p><div id="retrieval-table"></div><h2 data-i="reviewed">Évaluation revue</h2><p id="review-caption"></p><div id="review-table"></div></section>
+    <section class="secondary" id="reliability-view" hidden><h1 data-i="reliability">Fiabilité</h1><p id="observed-evidence"></p><h2 data-i="illustration">Décision illustrative</h2><p data-i="illustrationHint">Exemple théorique, avec des observations fictives.</p><div id="illustration"></div></section>
+    <section class="secondary" id="library-view" hidden><h1 data-i="library">Cours et outils</h1><input id="library-search" type="search" aria-label="Filtrer les concepts et outils"><div id="library-list"></div></section>
+  </main>
+</div>
+<dialog id="settings">
+  <div class="dialog-head"><h2 data-i="settings">Paramètres</h2><button class="icon-button" type="button" data-close="settings" aria-label="Fermer"><svg><use href="#close-icon"/></svg></button></div>
+  <div class="setting-grid">
+    <label><span data-i="model">Modèle configuré</span><select id="model"></select></label>
+    <label><span data-i="language">Langue</span><select id="language"><option value="fr">Français</option><option value="en">English</option></select></label>
+    <label><span data-i="appearance">Apparence</span><select id="appearance"><option value="system" data-i="system">Système</option><option value="light" data-i="light">Clair</option><option value="dark" data-i="dark">Sombre</option></select></label>
+    <label><span data-i="policy">Politique de vérification</span><select id="policy"><option value="verified" data-i="verified">Vérifiée</option><option value="experimental" data-i="experimental">Expérimentale</option></select></label>
   </div>
-</main>
-</body>
-</html>
+  <fieldset class="setting-toggles"><legend data-i="resources">Ressources</legend>
+    <label><input type="checkbox" id="knowledge" checked><span data-i="knowledge">Notes de cours</span></label>
+    <label><input type="checkbox" id="tools" checked><span data-i="tools">Outils mathématiques</span></label>
+    <label><input type="checkbox" id="graphs"><span data-i="graphs">Graphiques</span></label>
+    <label><input type="checkbox" id="corrections" checked><span data-i="corrections">Corrections bornées</span></label>
+    <label><input type="checkbox" id="reasoning"><span data-i="reasoning">Observer la fiabilité</span></label>
+  </fieldset>
+  <details class="advanced"><summary data-i="retrieval">Recherche documentaire</summary>
+    <div class="setting-grid">
+      <label><span data-i="ranking">Classement</span><select id="ranking"><option value="bm25">BM25</option><option value="balanced">Balanced BM25</option></select></label>
+      <label><span data-i="notesLimit">Nombre de notes</span><input id="top_k" type="number" min="1" max="32"></label>
+      <label><span data-i="toolsLimit">Outils candidats</span><input id="max_candidate_tools" type="number" min="1" max="32"></label>
+      <label><span data-i="budget">Budget de contexte</span><input id="context_token_budget" type="number" min="1" max="12000"></label>
+    </div>
+  </details>
+  <p class="setting-foot" data-i="settingsHint">Les profils disponibles sont autorisés au lancement d’ALEA.</p>
+</dialog>
+<dialog id="rename-dialog"><form id="rename-form"><div class="dialog-head"><h2 data-i="rename">Renommer</h2><button class="icon-button" type="button" data-close="rename-dialog" aria-label="Fermer"><svg><use href="#close-icon"/></svg></button></div><input id="rename-title" required maxlength="100" aria-label="Titre"><button class="primary" type="submit" data-i="save">Enregistrer</button></form></dialog>
+<dialog id="delete-dialog"><div class="dialog-head"><h2 data-i="delete">Supprimer</h2><button class="icon-button" type="button" data-close="delete-dialog" aria-label="Fermer"><svg><use href="#close-icon"/></svg></button></div><p data-i="deletePrompt">Supprimer cette conversation de cet appareil ?</p><button class="danger" id="delete-confirm" type="button" data-i="delete">Supprimer</button></dialog>
+</body></html>

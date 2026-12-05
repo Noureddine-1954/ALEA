@@ -13,7 +13,14 @@ from alea.agent.plans import decode_json
 from alea.config import load_settings
 from alea.evaluation.reference import development_folds, load_reference
 from alea.reasoning.probability import Beta, brier_score
-from alea.reasoning.reliability import Evidence, Reliability, ReviewedAnswer
+from alea.reasoning.reliability import (
+    DEFAULT_LOSS_POLICY,
+    Evidence,
+    LossPolicy,
+    Reliability,
+    ReviewedAnswer,
+    compare_losses,
+)
 
 
 @dataclass(frozen=True)
@@ -41,6 +48,10 @@ class CalibrationReport:
     base_rate_brier: Fraction | None
     bins: tuple[CalibrationBin, ...]
     tested_strata: tuple[Evidence, ...]
+    policy: LossPolicy
+    policy_abstentions: int
+    replay_mean_loss: Fraction | None
+    always_answer_mean_loss: Fraction | None
 
 
 def cross_validate(
@@ -51,6 +62,7 @@ def cross_validate(
     seed: int,
     minimum_families: int,
     bins: int = 5,
+    policy: LossPolicy = DEFAULT_LOSS_POLICY,
 ) -> CalibrationReport:
     """Evaluate forecasts for distinct, preselected primary development families."""
     if type(bins) is not int or bins < 1:
@@ -74,6 +86,8 @@ def cross_validate(
     tested_strata: dict[Evidence, int] = defaultdict(int)
     forecasts: list[tuple[Fraction, bool]] = []
     baseline: list[tuple[Fraction, bool]] = []
+    replay_total = always_answer_total = Fraction()
+    abstentions = 0
     for fold, testing in selected.items():
         training = [
             row for index, rows in selected.items() if index != fold for row in rows
@@ -86,10 +100,23 @@ def cross_validate(
         successes = sum(row.correct for row in training)
         base_rate = Beta(1, 1).posterior(successes, len(training) - successes).mean
         for row in testing:
+            observed_loss = policy.correct if row.correct else policy.incorrect
+            always_answer_total += observed_loss
             if estimate := model.strata.get(row.evidence):
                 tested_strata[row.evidence] += 1
                 forecasts.append((estimate.posterior.mean, row.correct))
                 baseline.append((base_rate, row.correct))
+                decision = compare_losses(
+                    estimate.posterior.mean,
+                    correct=policy.correct,
+                    incorrect=policy.incorrect,
+                    abstain=policy.abstain,
+                )
+                if decision.recommended == "abstain":
+                    abstentions += 1
+                    replay_total += policy.abstain
+                    continue
+            replay_total += observed_loss
 
     grouped: dict[int, list[tuple[Fraction, bool]]] = defaultdict(list)
     for estimate_value, observed in forecasts:
@@ -118,6 +145,10 @@ def cross_validate(
             for evidence, count in tested_strata.items()
             if count >= minimum_families
         ),
+        policy,
+        abstentions,
+        replay_total / len(reviews) if reviews else None,
+        always_answer_total / len(reviews) if reviews else None,
     )
 
 
@@ -173,6 +204,11 @@ def main() -> int:
             folds=args.folds,
             seed=settings.evaluation.seed,
             minimum_families=args.minimum_families,
+            policy=LossPolicy(
+                Fraction(settings.reasoning.correct_loss),
+                Fraction(settings.reasoning.incorrect_loss),
+                Fraction(settings.reasoning.abstain_loss),
+            ),
         )
     except (ValueError, OSError, KeyError) as error:
         parser.error(str(error))

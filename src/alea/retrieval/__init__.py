@@ -318,7 +318,9 @@ def retrieve(
             identifier: Candidate.from_tool(registry[identifier], sources)
             for identifier in candidates
         }
-        units = sum(_units(item) for item in (*hits, *candidates.values()))
+        units = sum(_units(hit) for hit in hits) + sum(
+            _units(candidate) for candidate in candidates.values()
+        )
     status = (
         "matched"
         if hits

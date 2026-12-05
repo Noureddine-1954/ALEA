@@ -98,6 +98,13 @@ export MPLCONFIGDIR="$PWD/.cache/matplotlib"
 uv sync --locked --python 3.11 --extra visualization
 ```
 
+Start the offline interface with the visualization extra, then open
+`http://127.0.0.1:8765/`.
+
+```sh
+uv run --locked --offline --extra visualization python -m alea.web --profile mock
+```
+
 Run the offline selection audit and then the metadata-only authentication
 probe. Supply `GROQ_API_KEY` through the environment without printing it.
 The probe makes at most one GET of the model list, sends no exercise, and
@@ -105,6 +112,16 @@ requires network authorization in the configuration. HTTP 401 and 403 are
 terminal for the request. Verify the key and model access before starting
 generation. The probe reported a missing credential in this checkout before
 opening a connection.
+
+The file `.grok_api_key` in revision `09e0f1c` is tracked and contains a
+credential-shaped value. Treat it as exposed and have the key owner revoke
+or rotate it before the pilot. Use a fresh authorized credential supplied
+through a secret manager or a hidden terminal prompt.
+
+```sh
+read -rs GROQ_API_KEY
+export GROQ_API_KEY
+```
 
 ```sh
 uv run --locked --offline python -m alea.evaluation.run \
@@ -121,7 +138,24 @@ The frozen selection has 18 scalar keys and six mathematical rubrics.
 Selection uses no solver outcomes and opens only development files.
 
 After confirming endpoint access and an authorized inference budget, start a
-new A–E campaign. The Groq settings and the existing arm definitions apply.
+clean five-trial operational pilot. It takes one question per chapter and
+one further multi-step question from the frozen development selection.
+
+```sh
+uv run --locked --offline python -m alea.evaluation.run \
+  --profile groq --dataset reference-v1 --operational-pilot --audit
+uv run --locked --offline python -m alea.evaluation.run \
+  --profile groq --dataset reference-v1 --operational-pilot \
+  --set evaluation.seed 42 --set evaluation.repetitions 1 \
+  --set remote.allow_network true --output runs/groq-operational-five
+```
+
+The operational pilot runs one repetition of mode E. Five trials may produce
+more than five API requests because planning corrections are budgeted per
+trial. Review the checkpoint, tokens, successful and rejected plans, wall
+and inference time and any interruptions. Repeat its command with `--resume`
+if interrupted. Proceed to a new A–E campaign once the operational observations
+support the configuration. The existing Groq settings and arm definitions apply.
 This schedules 120 trials in one repetition. The configured generation and
 correction caps bound the number of provider requests. To enable bounded
 HTTP 429 retries when the approved quota allows it, set
@@ -133,6 +167,8 @@ Account-specific token pacing is pending actual quota and usage evidence.
 ```sh
 uv run --locked --offline python -m alea.evaluation.run \
   --profile groq --dataset reference-v1 --split dev --pilot \
+  --mode A --mode B --mode C --mode D --mode E \
+  --set evaluation.seed 42 --set evaluation.repetitions 1 \
   --set remote.allow_network true --output runs/groq-pilot-ae
 ```
 
@@ -143,6 +179,15 @@ checkpoint prefix. If authentication or rate limits interrupt a trial, the
 attempt stays in `interruptions.jsonl` and the trial remains pending. An
 incomplete checkpoint line is archived before retrying it. Backend failures
 committed to the schedule remain visible as operational outcomes.
+
+| Artifact | What to inspect |
+| --- | --- |
+| `manifest.json` | Pinned input fingerprints, selection, modes, seed, effective settings and code state. |
+| `predictions.partial.jsonl` | Completed trial prefix, including validation, token and timing fields. |
+| `interruptions.jsonl`, `checkpoint-fragments.jsonl` | Conditional checkpoints for an operational pause or incomplete write. |
+| `predictions.csv`, `results.json`, `report.md` | Completed predictions, automatic scoring exclusions, mode metrics, operating failures and paired contrasts. Inspect the Markdown for the summary and JSON for denominators. |
+| `review-packet.json`, `reviewed.json`, `review-metrics.json` | Review input, separately saved annotations and reviewed mathematical metrics. |
+| `fit-review-packet.json`, `fit-reviewed.json`, `reviews.jsonl`, `calibration.json` | Mode E review scope, independent labels, family-separated Brier and loss replay. An optional fit requires sufficient support. |
 
 Run the matched retrieval experiment with just D and D-balanced. Both arms
 use the same model, generation settings, ranking scores and limits. D packs
@@ -169,11 +214,11 @@ the exact result bytes. Review outputs are separate from reliability fits.
 
 ```sh
 uv run --locked --offline python -m alea.evaluation.pilot_review \
-  runs/groq-pilot-retrieval/results.json > runs/groq-pilot-retrieval/review-packet.json
+  runs/groq-pilot-ae/results.json > runs/groq-pilot-ae/review-packet.json
 uv run --locked --offline --extra visualization python -m alea.evaluation.pilot_review \
-  runs/groq-pilot-retrieval/results.json \
-  --annotations runs/groq-pilot-retrieval/reviewed.json \
-  --plot runs/groq-pilot-retrieval/reviewed.svg > runs/groq-pilot-retrieval/review-metrics.json
+  runs/groq-pilot-ae/results.json \
+  --annotations runs/groq-pilot-ae/reviewed.json \
+  --plot runs/groq-pilot-ae/reviewed.svg > runs/groq-pilot-ae/review-metrics.json
 ```
 
 ### Observed offline retrieval
@@ -214,6 +259,45 @@ These are retrieval measurements. Mathematical correctness, provider latency
 and token usage for the live pilot remain pending. No held-out questions
 were used to select the pilot or diagnose retrieval.
 
+### Frozen held-out evaluation
+
+After development review, record the final model, endpoint authorization,
+configuration and decision policy. Run E once on the 82 primary held-out
+questions, subject to the approved quota. This scope covers all four chapters
+and excludes paraphrases and challenge rubrics from the headline metric.
+Use the same independent mathematical review and retain operational failures.
+The manifest fingerprints the code, prompts, corpus, endpoint and dataset.
+Freeze all choices before opening results.
+
+The acceptance targets are 95% overall mathematical correctness, 98%
+selective mathematical accuracy and 97% coverage. Let `N` be all 82
+solvable primary trials, `A` the number answered and `C` the number
+independently judged mathematically correct. Report `C/N`, `C/A` when
+`A > 0`, and `A/N` respectively. An operational failure, clarification
+or abstention contributes to `N` and yields no success. Keep their counts
+separate from answered errors. Use independent interpretation and result
+review, numerical agreement as a separate metric, and a citation audit
+against supplied sources. Review invalidity, ambiguity and scope on the
+challenge partition separately from these denominators. Record
+family-aware uncertainty and retain all runs, including shortfalls.
+Subsequent scientific acceptance after tuning requires an independent
+evaluation set.
+
+```sh
+uv run --locked --offline python -m alea.evaluation.run \
+  --profile groq --dataset reference-v1 --split test --primary --mode E \
+  --set remote.allow_network true --output runs/groq-final-test
+uv run --locked --offline python -m alea.evaluation.pilot_review \
+  runs/groq-final-test/results.json > runs/groq-final-test/review-packet.json
+```
+
+Run the review command again with `--annotations` for the reviewed analysis.
+Held-out reviews are for final reporting and remain outside calibration.
+The report gives both trial-weighted Bernoulli moments and family-weighted
+success with a descriptive family bootstrap interval. Conditional accuracy
+given correct modeling requires at least five distinct qualifying families.
+Below that threshold the report retains counts and leaves the rate empty.
+
 ### Development-only ranking diagnostic
 
 Run `uv run --locked --offline python -m alea.evaluation.ranking` to compare
@@ -246,7 +330,19 @@ must include interpretation and derivation review. Keep operational
 failures and numeric-only comparisons out of these annotations.
 
 ```sh
-uv run --locked --offline python -m alea.evaluation.calibration runs/development-reviews.jsonl --minimum-families 5
+uv run --locked --offline python -m alea.evaluation.review_packet \
+  runs/groq-pilot-ae/results.json --language fr > runs/groq-pilot-ae/fit-review-packet.json
+```
+
+Save the independently annotated packet as `fit-reviewed.json` after
+completing its proposed answers. Extract its annotations and run the
+assessment with five family folds and a predeclared minimum of five families.
+
+```sh
+uv run --locked --offline python -c 'import json,sys; p=json.load(sys.stdin); [print(json.dumps(e["annotation"])) for e in p["entries"]]' \
+  < runs/groq-pilot-ae/fit-reviewed.json > runs/groq-pilot-ae/reviews.jsonl
+uv run --locked --offline python -m alea.evaluation.calibration \
+  runs/groq-pilot-ae/reviews.jsonl --folds 5 --minimum-families 5 > runs/groq-pilot-ae/calibration.json
 ```
 
 Choose and record minimum support and folds before inspecting calibration
@@ -255,18 +351,26 @@ smoothed base rate on the same scored subset. It includes occupied reliability
 bins and reports lower support as missing forecasts. The command never
 opens the held-out files.
 
+The calibration report also replays configured losses out of fold. It compares
+realized mean loss against always answering the same reviewed proposals.
+An unsupported stratum keeps the original answer. Brier uses only supported
+forecasts, while the loss comparison includes this fallback. Report counts,
+costs and coverage alongside these measures.
+
 ### Building an observation-only reliability artifact
 
 During independent review, retain the SHA-256 of the completed results JSON.
 Select repetition 0 of mode E and review one primary development question
-per family for a single language. Use the review JSONL above.
+per family for a single language. The completed paired pilot is accepted
+if it provides sufficient support. Use the review JSONL above or generate
+a packet with `python -m alea.evaluation.review_packet RESULTS --language fr`.
 
 ```sh
-python -m alea.evaluation.fit_reliability runs/dev/results.json runs/dev/reviews.jsonl \
-  --reviewed-run-sha256 REVIEWED_RESULTS_SHA256 --language fr --minimum-families 5 \
-  > runs/dev/reliability-fit.json
-alea solve --set reasoning.observe true \
-  --set reasoning.fit_path runs/dev/reliability-fit.json --format json
+reviewed_sha=$(uv run --locked --offline python -c 'import json,sys; print(json.load(sys.stdin)["reviewed_run_sha256"])' < runs/groq-pilot-ae/fit-reviewed.json)
+uv run --locked --offline python -m alea.evaluation.fit_reliability \
+  runs/groq-pilot-ae/results.json runs/groq-pilot-ae/reviews.jsonl \
+  --reviewed-run-sha256 "$reviewed_sha" --language fr --folds 5 --minimum-families 5 \
+  > runs/groq-pilot-ae/reliability-fit.json
 ```
 
 The builder checks the reviewed byte fingerprint, the selected development

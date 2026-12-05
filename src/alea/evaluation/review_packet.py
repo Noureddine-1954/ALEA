@@ -8,6 +8,7 @@ from pathlib import Path
 from alea.agent.plans import decode_json
 from alea.config import load_settings
 from alea.evaluation.dataset import Question
+from alea.evaluation.pilot import select_pilot, select_primary
 from alea.evaluation.reference import ReferenceDataset, load_reference
 from alea.reasoning.artifact import object_fields, sha256
 from alea.settings import Backend, Language
@@ -40,7 +41,22 @@ def development_run(
             if not isinstance(identifier, str) or identifier in predictions:
                 raise ValueError("Invalid or duplicate prediction ID")
             predictions[identifier] = row
-    if predictions.keys() != development.keys.keys():
+    expected = set(development.keys)
+    if (selection := metadata.get("selection")) is not None:
+        recorded = object_fields(selection)
+        if recorded.get("method") == "all-primary-v1":
+            questions, actual = select_primary(development)
+        else:
+            seed = metadata.get("evaluation_seed")
+            if type(seed) is not int:
+                raise ValueError("Expected a recorded development selection seed")
+            questions, actual = select_pilot(development, seed)
+        if recorded != actual:
+            raise ValueError(
+                "Calibration requires the frozen paired pilot or primary scope"
+            )
+        expected = {question.id for question in questions}
+    if predictions.keys() != expected:
         raise ValueError("Expected one completed mode E prediction for every question")
 
     return development, metadata, predictions
@@ -77,7 +93,8 @@ def prepare_review(
         (
             item
             for item in development.questions
-            if item.language == language
+            if item.id in predictions
+            and item.language == language
             and (key := development.keys[item.id]).partition == "core"
             and key.variant_of is None
         ),

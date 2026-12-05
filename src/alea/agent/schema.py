@@ -108,6 +108,7 @@ def plan_schema(
             assumptions=_array(TEXT),
             steps=_array({"anyOf": steps}),
             answer_ref=TEXT,
+            outcomes=_array(_record(question=TEXT, answer_ref=TEXT, issue=TEXT)),
             conditions=_array(
                 _record(
                     step=TEXT,

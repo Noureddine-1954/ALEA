@@ -11,9 +11,10 @@ from time import monotonic
 from types import UnionType
 from typing import TYPE_CHECKING, Literal, get_args, get_origin
 
-from alea.agent.http_provider import ChatProvider
+from alea.agent.http_provider import ChatProvider, GenerationError
 from alea.agent.plans import (
     DirectAnswer,
+    Outcome,
     Plan,
     PlanError,
     Stop,
@@ -22,8 +23,15 @@ from alea.agent.plans import (
     reference_bindings,
     resolve,
 )
-from alea.agent.provider import MockProvider, Provider, ProviderError, Request
+from alea.agent.provider import (
+    DEMO_FOLLOWUPS,
+    MockProvider,
+    Provider,
+    ProviderError,
+    Request,
+)
 from alea.agent.semantics import SemanticError
+from alea.conversation import Turn, bounded_history
 from alea.mathematics.validation import MathLimitError
 from alea.registry import TOOL_REGISTRY, Result, Tool, ToolRegistry
 from alea.retrieval import RetrievalResult, retrieve
@@ -117,6 +125,8 @@ class Answer:
     model_checks: tuple[str, ...] = ()
     ranking_method: str = "bm25"
     ranking_fallback: str | None = None
+    outcomes: tuple[Outcome, ...] = ()
+    diagnostic: dict[str, object] | None = None
 
     def solution(self) -> "Solution":
         from alea.solution_adapter import from_answer
@@ -220,7 +230,7 @@ def _execute(
     answer: Answer,
     check_time: Callable[[], float],
     registry: Mapping[str, Tool],
-) -> Result:
+) -> dict[str, Result]:
     """Run one validated plan with fresh intermediate values and a shared budget."""
     if len(plan.steps) + len(answer.trace) > settings.agent.max_tool_calls:
         raise MathLimitError("Cumulative tool call limit exceeded")
@@ -229,12 +239,21 @@ def _execute(
     for step in plan.steps:
         check_time()
         tool = registry[step.tool]
-        args = {key: resolve(arg, values, settings) for key, arg in step.args.items()}
         bindings = {
             path: ref
             for key, arg in step.args.items()
             for path, ref in reference_bindings(arg, "/" + key)
         }
+        if plan.outcomes and any(ref.step not in values for ref in bindings.values()):
+            continue
+        try:
+            args = {
+                key: resolve(arg, values, settings) for key, arg in step.args.items()
+            }
+        except PlanError:
+            if plan.outcomes:
+                continue
+            raise
         approximate_inputs = any(ref.step in approximate for ref in bindings.values())
         record = Calculation(
             attempt=answer.attempts,
@@ -267,13 +286,15 @@ def _execute(
             raise
         except (ValueError, TypeError) as error:
             record.error = str(error)
+            if plan.outcomes:
+                continue
             raise ValueError(f"{step.id} ({tool.id}): {error}") from error
         if approximate_inputs or isinstance(value, float):
             approximate.add(step.id)
         record.result = values[step.id] = value
         record.verified = True
         check_time()
-    return values[plan.answer_ref]
+    return values
 
 
 def solve(
@@ -287,6 +308,9 @@ def solve(
     excluded_sources: tuple[str, ...] = (),
     excluded_tools: tuple[str, ...] = (),
     policy: str = "verified",
+    history: tuple[Turn, ...] = (),
+    balanced: bool = False,
+    progress: Callable[[str], None] | None = None,
 ) -> Answer:
     if policy not in {"verified", "experimental"}:
         raise ValueError("policy must be 'verified' or 'experimental'")
@@ -334,7 +358,10 @@ def solve(
             else "Please enter a probability question."
         )
         return answer
+    history = bounded_history(history)
     if context is None:
+        if progress is not None:
+            progress("retrieval")
         ranker = None
         ranking_path = settings.reasoning.ranking_fit_path
         if ranking_path and (include_knowledge or registry):
@@ -344,14 +371,20 @@ def solve(
                 answer.ranking_fallback = "incompatible_fit"
             else:
                 answer.ranking_method = "naive_bayes_with_bm25_head"
+        query = question
+        if history:
+            query = f"{question}\n{history[-1].question}"
+            if isinstance(provider, MockProvider):
+                query = DEMO_FOLLOWUPS.get(question.strip(), query)
         context = retrieve(
-            question,
+            query,
             settings.rag,
             registry=registry,
             include_knowledge=include_knowledge,
             excluded_sources=excluded_sources,
             ranker=ranker,
             preserve_bm25_head=True,
+            balanced=balanced,
         )
     allowed_sources = set(excluded_sources)
     context = replace(
@@ -393,6 +426,8 @@ def solve(
         ):
             remaining = check_time()
             answer.attempts = attempt
+            if progress is not None:
+                progress("planning" if attempt == 1 else "correction")
             request = Request(
                 question,
                 context,
@@ -403,11 +438,15 @@ def solve(
                 settings.app.language,
                 registry,
                 policy,
+                history,
+                progress,
             )
             raw = ""
             try:
                 raw = provider.generate(request)
                 check_time()
+                if progress is not None:
+                    progress("validation")
                 plan = parse(
                     raw, context, settings, question=question, registry=registry
                 )
@@ -445,16 +484,13 @@ def solve(
                     )
                     return answer
                 answer.model_checks = ()
-                answer.result = _execute(
-                    plan, sources, settings, answer, check_time, registry
-                )
+                if progress is not None:
+                    progress("calculation")
+                answer.assumptions = plan.assumptions
+                answer.outcomes = plan.outcomes
                 answer.model_checks = tuple(
                     f"{c.step}: {c.premise}={c.value}" for c in plan.conditions
                 )
-                answer.answer_ref = plan.answer_ref
-                selected = next(s.tool for s in plan.steps if s.id == plan.answer_ref)
-                answer.probability = registry[selected].result_kind == "probability"
-                answer.assumptions = plan.assumptions
                 if plan.grounding:
                     answer.evidence = plan.grounding.evidence
                     answer.target = plan.grounding.target
@@ -462,6 +498,16 @@ def solve(
                     answer.modeling_source = Citation.from_concept(
                         sources[plan.grounding.source]
                     )
+                values = _execute(plan, sources, settings, answer, check_time, registry)
+                if plan.outcomes and any(
+                    part.answer_ref not in values for part in plan.outcomes
+                ):
+                    answer.status = "validation_failed"
+                    return answer
+                answer.result = values[plan.answer_ref]
+                answer.answer_ref = plan.answer_ref
+                selected = next(s.tool for s in plan.steps if s.id == plan.answer_ref)
+                answer.probability = registry[selected].result_kind == "probability"
                 answer.status = "solved"
                 return answer
             except VerificationError as error:
@@ -470,6 +516,8 @@ def solve(
             except MathLimitError:
                 raise
             except (ValueError, TypeError) as error:
+                if isinstance(error, GenerationError):
+                    answer.diagnostic = error.diagnostic
                 category = (
                     "model consistency"
                     if isinstance(error, SemanticError)
@@ -484,6 +532,7 @@ def solve(
         return answer
     except ProviderError as error:
         answer.status, answer.message = "backend_unavailable", str(error)
+        answer.diagnostic = error.diagnostic
         return answer
     except OSError as error:
         answer.status, answer.message = "backend_unavailable", type(error).__name__

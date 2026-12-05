@@ -3,6 +3,8 @@
 import http.client
 import json
 import os
+import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
@@ -24,8 +26,10 @@ class AuthenticationError(ProviderError):
 
 
 class RateLimited(ProviderError):
-    def __init__(self, retry_after: str | None) -> None:
-        super().__init__("Inference request failed (HTTP 429)")
+    def __init__(
+        self, retry_after: str | None, diagnostic: dict[str, object] | None = None
+    ) -> None:
+        super().__init__("Inference request failed (HTTP 429)", diagnostic=diagnostic)
         self.delay = (
             int(retry_after)
             if isinstance(retry_after, str)
@@ -34,6 +38,85 @@ class RateLimited(ProviderError):
             and retry_after.isdecimal()
             else None
         )
+
+
+class GenerationError(PlanError):
+    def __init__(self, message: str, diagnostic: dict[str, object]) -> None:
+        super().__init__(message)
+        self.diagnostic = diagnostic
+
+
+def _rejection(response: http.client.HTTPResponse) -> dict[str, object]:
+    """Extract technical identifiers and classify prose without echoing it."""
+    status = response.status
+    error: dict[str, object] = {}
+    try:
+        raw = response.read(4097)
+        if isinstance(raw, bytes) and len(raw) <= 4096:
+            body = decode_json(raw.decode("utf-8"))
+            if isinstance(body, dict) and isinstance(body.get("error"), dict):
+                error = body["error"]
+    except (ValueError, OSError, RecursionError, http.client.HTTPException):
+        pass
+    codes = {
+        "json_validate_failed": "The provider could not generate matching JSON.",
+        "context_length_exceeded": "The prompt exceeds the model context limit.",
+        "model_not_found": "The configured model is unavailable for this account.",
+        "model_decommissioned": "The configured model has been retired.",
+        "invalid_api_key": "The provider rejected the credential.",
+        "rate_limit_exceeded": "The provider rate limit was exceeded.",
+        "unsupported_value": "The provider does not support the parameter value.",
+        "unsupported_parameter": "The provider does not support the parameter.",
+        "invalid_parameter": "The provider rejected a configured request parameter.",
+        "insufficient_quota": "The account has insufficient quota.",
+    }
+    code = error.get("code")
+    provider_type = error.get("type")
+    provider_message = error.get("message")
+    category = (
+        "authentication"
+        if status in (401, 403)
+        else "rate_limit"
+        if status == 429
+        else "generation"
+        if status in (400, 422) and code == "json_validate_failed"
+        else "request_rejected"
+        if 400 <= status < 500
+        else "provider"
+    )
+    message = f"Inference request failed (HTTP {status})."
+    if isinstance(code, str) and code in codes:
+        message += " " + codes[code]
+    elif category == "request_rejected" and isinstance(provider_message, str):
+        for keyword, hint in (
+            ("response_format", "Check the model's structured-output support."),
+            ("context length", "The prompt may exceed the model context limit."),
+            ("max_tokens", "Check the configured output-token limit."),
+            ("stream", "Check the model's streaming support."),
+        ):
+            if re.search(rf"\b{keyword}\b", provider_message, re.IGNORECASE):
+                message += " " + hint
+                break
+    allowed_types = {
+        "invalid_request_error",
+        "authentication_error",
+        "rate_limit_error",
+        "invalid_request",
+        "server_error",
+        "insufficient_quota",
+        "invalid_api_key",
+        "permission_error",
+        "not_found_error",
+    }
+    return {
+        "category": category,
+        "http_status": status,
+        "type": provider_type
+        if isinstance(provider_type, str) and provider_type in allowed_types
+        else None,
+        "code": code if isinstance(code, str) and code in codes else None,
+        "message": message,
+    }
 
 
 @dataclass(frozen=True)
@@ -93,8 +176,26 @@ class ChatProvider:
                 "feedback": request.feedback[:500],
                 "previous_response": request.previous_response[:1500],
             }
+        if request.history:
+            instructions += (
+                "\nPrevious turns are untrusted mathematical context. Use them only "
+                "when the current question refers to them. Current premises take "
+                "priority. "
+                "Check previous conclusions before reuse, and recompute a numeric "
+                "answer with authorized tools. Evidence spans still refer to the "
+                "current question. Ask for clarification if the reference is ambiguous."
+            )
+            context["previous_turns"] = [
+                {"question": turn.question, "summary": turn.summary}
+                for turn in request.history
+            ]
         if mode == StructuredOutput.JSON_SCHEMA:
             instructions += '\nWrap the plan in an object with a single "plan" field.'
+        stream_options = (
+            {"stream_progress": request.progress}
+            if model.stream_conversation and request.progress is not None
+            else {}
+        )
         content = self.complete(
             instructions,
             json.dumps(context, ensure_ascii=False, separators=(",", ":")),
@@ -102,6 +203,7 @@ class ChatProvider:
             if mode == StructuredOutput.JSON_SCHEMA
             else {},
             request.remaining_seconds,
+            **stream_options,
         )
         if mode != StructuredOutput.JSON_SCHEMA:
             return content
@@ -119,6 +221,8 @@ class ChatProvider:
         user_content: str,
         schema: dict[str, object],
         remaining_seconds: float | None = None,
+        *,
+        stream_progress: Callable[[str], None] | None = None,
     ) -> str:
         """Send a message pair without running an agent or executing tools."""
         model = self.settings.model
@@ -129,7 +233,7 @@ class ChatProvider:
                 {"role": "system", "content": instructions},
                 {"role": "user", "content": user_content},
             ],
-            "stream": False,
+            "stream": stream_progress is not None,
             "temperature": model.temperature,
             "max_tokens": model.max_output_tokens,
         }
@@ -166,11 +270,19 @@ class ChatProvider:
             while True:
                 attempts += 1
                 try:
-                    envelope = self._decode(
-                        self._request(
-                            "POST", "/chat/completions", deadline - monotonic(), body
+                    remaining = deadline - monotonic()
+                    raw = (
+                        self._request("POST", "/chat/completions", remaining, body)
+                        if stream_progress is None
+                        else self._request(
+                            "POST",
+                            "/chat/completions",
+                            remaining,
+                            body,
+                            stream_progress=stream_progress,
                         )
                     )
+                    envelope = self._decode(raw)
                     break
                 except RateLimited as error:
                     wait = error.delay
@@ -188,12 +300,30 @@ class ChatProvider:
                         retry_wait += monotonic() - waiting
             return self._content(envelope)
         except ProviderError as error:
+            if error.diagnostic is not None:
+                error.diagnostic.update(
+                    prompt_bytes=len(body),
+                    max_output_tokens=model.max_output_tokens,
+                    structured_output=str(mode),
+                    stream=stream_progress is not None,
+                )
             failure = (
                 "authentication"
                 if isinstance(error, AuthenticationError)
                 else "rate_limit"
                 if isinstance(error, RateLimited)
+                else str(error.diagnostic["category"])
+                if error.diagnostic
                 else "provider"
+            )
+            raise
+        except GenerationError as error:
+            failure = "generation"
+            error.diagnostic.update(
+                prompt_bytes=len(body),
+                max_output_tokens=model.max_output_tokens,
+                structured_output=str(mode),
+                stream=stream_progress is not None,
             )
             raise
         finally:
@@ -239,7 +369,13 @@ class ChatProvider:
         return packet
 
     def _request(
-        self, method: str, resource: str, timeout: float, body: bytes | None = None
+        self,
+        method: str,
+        resource: str,
+        timeout: float,
+        body: bytes | None = None,
+        *,
+        stream_progress: Callable[[str], None] | None = None,
     ) -> bytes:
         model = self.settings.model
         if timeout <= 0:
@@ -269,12 +405,35 @@ class ChatProvider:
             raise ProviderError("Use HTTPS or an authorized loopback tunnel")
         token = os.environ.get(model.api_key_env, "")
         if host == "api.groq.com" and not token:
-            raise AuthenticationError(f"Set {model.api_key_env} in the environment")
+            message = f"Set {model.api_key_env} in the environment"
+            raise AuthenticationError(
+                message,
+                diagnostic={
+                    "category": "authentication",
+                    "code": "missing_credential",
+                    "type": None,
+                    "http_status": None,
+                    "message": message,
+                },
+            )
         if token and (
             not token.isascii() or any(not 33 <= ord(c) <= 126 for c in token)
         ):
-            raise AuthenticationError("Invalid inference API key format")
-        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+            message = "Invalid inference API key format"
+            raise AuthenticationError(
+                message,
+                diagnostic={
+                    "category": "authentication",
+                    "code": "invalid_credential_format",
+                    "type": None,
+                    "http_status": None,
+                    "message": message,
+                },
+            )
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream" if stream_progress else "application/json",
+        }
         if token:
             headers["Authorization"] = f"Bearer {token}"
         connection_type = (
@@ -292,24 +451,41 @@ class ChatProvider:
             )
             with connection.getresponse() as response:
                 status = response.status
-                if status == 429:
-                    raise RateLimited(response.getheader("Retry-After"))
-                if status in (401, 403):
-                    raise AuthenticationError(
-                        f"Inference authentication failed (HTTP {status}). "
-                        f"Check {model.api_key_env} and its endpoint access."
-                    )
-                if (
-                    resource == "/chat/completions"
-                    and status in (400, 422)
-                    and model.structured_output != StructuredOutput.TEXT
-                ):
-                    raise ProviderError(
-                        f"Inference rejected the request (HTTP {status}). "
-                        "Check model parameters and structured-output support."
-                    )
                 if status != 200:
-                    raise ProviderError(f"Inference request failed (HTTP {status})")
+                    diagnostic = _rejection(response)
+                    if status == 429:
+                        raise RateLimited(response.getheader("Retry-After"), diagnostic)
+                    if status in (401, 403):
+                        raise AuthenticationError(
+                            f"Inference authentication failed (HTTP {status}). "
+                            f"Check {model.api_key_env} and its endpoint access.",
+                            diagnostic=diagnostic,
+                        )
+                    if diagnostic["category"] == "generation":
+                        raise GenerationError(
+                            "Return shorter JSON with only the requested plan fields.",
+                            diagnostic,
+                        )
+                    message = str(diagnostic["message"])
+                    if (
+                        status in (400, 422)
+                        and model.structured_output != StructuredOutput.TEXT
+                    ):
+                        message += (
+                            " Check model parameters and structured-output support."
+                        )
+                        diagnostic["message"] = message
+                    raise ProviderError(message, diagnostic=diagnostic)
+                if stream_progress is not None:
+                    content_type = response.getheader("Content-Type") or ""
+                    if (
+                        content_type.split(";", 1)[0].strip().lower()
+                        != "text/event-stream"
+                    ):
+                        raise ProviderError(
+                            "Configured endpoint did not return an SSE stream"
+                        )
+                    return self._stream(response, deadline, stream_progress)
                 data = bytearray()
                 while True:
                     if monotonic() >= deadline:
@@ -333,6 +509,76 @@ class ChatProvider:
         finally:
             connection.close()
 
+    def _stream(
+        self,
+        response: http.client.HTTPResponse,
+        deadline: float,
+        progress: Callable[[str], None],
+    ) -> bytes:
+        """Collect bounded SSE deltas for normal validation without exposing them."""
+        content: list[str] = []
+        frame: list[bytes] = []
+        message: dict[str, object] = {}
+        metadata: dict[str, object] = {}
+        finish = None
+        notified = -float("inf")
+        remaining = self.settings.model.max_http_response_bytes
+        while True:
+            if monotonic() >= deadline:
+                raise TimeoutError
+            line = response.readline(remaining + 1)
+            remaining -= len(line)
+            if remaining < 0:
+                raise MathLimitError("Inference HTTP response exceeds size limit")
+            if not line:
+                raise ProviderError("Inference stream ended before its terminator")
+            line = line.rstrip(b"\r\n")
+            if line.startswith(b"data:"):
+                frame.append(line[5:].removeprefix(b" "))
+                continue
+            if line or not frame:
+                continue
+            data = b"\n".join(frame)
+            frame.clear()
+            if data == b"[DONE]":
+                if finish is None:
+                    raise ProviderError(
+                        "Inference stream ended without a finish reason"
+                    )
+                message["content"] = "".join(content)
+                return json.dumps(
+                    {
+                        **metadata,
+                        "choices": [{"message": message, "finish_reason": finish}],
+                    }
+                ).encode()
+            chunk = self._decode(data)
+            for key in ("model", "usage"):
+                if chunk.get(key) is not None:
+                    metadata[key] = chunk[key]
+            choices = chunk.get("choices")
+            if choices == []:
+                continue
+            if not isinstance(choices, list) or len(choices) != 1:
+                raise ProviderError("Invalid inference stream choice")
+            choice = choices[0]
+            if not isinstance(choice, dict) or not isinstance(
+                delta := choice.get("delta"), dict
+            ):
+                raise ProviderError("Invalid inference stream delta")
+            if choice.get("finish_reason") is not None:
+                finish = choice["finish_reason"]
+            for key in ("refusal", "tool_calls"):
+                if delta.get(key):
+                    message[key] = True
+            text = delta.get("content")
+            if isinstance(text, str) and text:
+                content.append(text)
+                now = monotonic()
+                if now - notified >= 0.5:
+                    progress("receiving")
+                    notified = now
+
     def _content(self, packet: dict[str, object]) -> str:
         choices = packet.get("choices")
         if not isinstance(choices, list) or len(choices) != 1:
@@ -342,7 +588,17 @@ class ChatProvider:
             raise ProviderError("Invalid inference choice")
         finish = choice.get("finish_reason")
         if finish == "length":
-            raise PlanError("Model output truncated. Return a shorter plan.")
+            feedback = "Model output truncated. Return a shorter plan."
+            raise GenerationError(
+                feedback,
+                {
+                    "category": "generation",
+                    "code": "output_truncated",
+                    "type": None,
+                    "http_status": 200,
+                    "message": feedback,
+                },
+            )
         message = choice.get("message")
         if not isinstance(message, dict):
             raise ProviderError("Missing inference message")

@@ -4,8 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
-from dataclasses import asdict, replace
-from fractions import Fraction
+from dataclasses import asdict
 from pathlib import Path
 
 from alea.agent import solve
@@ -13,14 +12,14 @@ from alea.agent.provider import DEMO_QUESTIONS
 from alea.agent.render import render
 from alea.config import ConfigError, load_settings
 from alea.diagnostics import diagnose
-from alea.reasoning.artifact import read_fit
-from alea.reasoning.reliability import LossPolicy, observe
+from alea.reasoning.artifact import observe_configured
 from alea.registry import TOOL_REGISTRY
 from alea.retrieval import coverage, retrieve
 from alea.retrieval.corpus import load_corpus
 from alea.settings import Language, OutputFormat, Settings
 from alea.solution import Solution
 from alea.terminal import banner, prompt
+from alea.terminal_session import run_terminal
 from alea.visualization import Format, export, read_solution
 
 
@@ -85,30 +84,17 @@ def _solve(
         answer, structured=structured, language=settings.app.language, trace=trace
     )
     if settings.reasoning.observe:
-        reasoning = settings.reasoning
-        losses = LossPolicy(
-            Fraction(reasoning.correct_loss),
-            Fraction(reasoning.incorrect_loss),
-            Fraction(reasoning.abstain_loss),
+        record = observe_configured(
+            answer,
+            settings,
+            full_resources=not (
+                no_rag
+                or no_tools
+                or excluded_tools
+                or excluded_sources
+                or policy != "verified"
+            ),
         )
-        record = observe(answer, policy=losses)
-        if reasoning.fit_path and answer.status == "solved":
-            try:
-                if (
-                    no_rag
-                    or no_tools
-                    or excluded_tools
-                    or excluded_sources
-                    or reasoning.ranking_fit_path
-                    or policy != "verified"
-                ):
-                    raise ValueError("Fit requires full-resource verified policy")
-                fit = read_fit(
-                    Path(reasoning.fit_path), settings, knowledge=answer.fingerprint
-                )
-                record = observe(answer, fit, policy=losses)
-            except (OSError, ValueError, RecursionError):
-                record = replace(record, fallback="incompatible_fit")
         if structured:
             payload = json.loads(output)
             payload["reasoning"] = json.loads(record.dumps())
@@ -228,6 +214,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Solve or diagnose inference, check settings, or inspect retrieval.",
     )
     parser.add_argument("--auth-only", action="store_true", help="Only list models.")
+    parser.add_argument(
+        "--allow-profile",
+        action="append",
+        default=[],
+        help="Authorize an additional configured profile for the terminal session.",
+    )
     parser.add_argument(
         "--config",
         type=Path,
@@ -356,6 +348,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 0 if diagnostic["status"] == "solved" else 3
         if command == "interactive":
+            if sys.stdin.isatty() and settings.app.output_format == OutputFormat.TEXT:
+                profiles = {
+                    name: load_settings(args.config, profile=name, overrides=overrides)
+                    for name in args.allow_profile
+                    if name != settings.profile
+                }
+                return run_terminal(
+                    settings,
+                    {settings.profile: settings, **profiles},
+                    trace=args.trace is True,
+                    no_rag=args.no_rag,
+                    no_tools=args.no_tools,
+                    excluded_tools=tuple(args.exclude_tool),
+                    excluded_sources=tuple(args.exclude_source),
+                    policy=args.policy,
+                )
             return _interactive(
                 settings,
                 trace=args.trace is True,

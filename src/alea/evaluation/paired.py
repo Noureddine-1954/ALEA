@@ -37,6 +37,30 @@ class Contrast:
     descriptive_interval95: tuple[float, float] | None
 
 
+def _family_interval(
+    means: list[float], seed: int, draws: int
+) -> tuple[float, float] | None:
+    if len(means) < 2:
+        return None
+    rng = Random(seed)
+    samples = sorted(fmean(rng.choices(means, k=len(means))) for _ in range(draws))
+    return samples[draws // 40], samples[draws - draws // 40 - 1]
+
+
+def family_success(rows: Sequence[Trial], *, seed: int) -> dict[str, object]:
+    """Describe correctness with equal weights for distinct observed families."""
+    groups: dict[str, list[bool]] = defaultdict(list)
+    for row in rows:
+        if row.expected_status == "solved" and row.correct is not None:
+            groups[row.family].append(row.correct)
+    means = [fmean(groups[name]) for name in sorted(groups)]
+    return {
+        "families": len(means),
+        "family_macro_success": fmean(means) if means else None,
+        "descriptive_interval95": _family_interval(means, seed, 2000),
+    }
+
+
 def contrasts(
     rows: Sequence[Trial], *, seed: int, draws: int = 2000
 ) -> list[dict[str, object]]:
@@ -77,13 +101,6 @@ def contrasts(
             losses += change == -1
 
         means = [fmean(family_values[name]) for name in sorted(family_values)]
-        interval = None
-        if len(means) > 1:
-            rng = Random(seed)
-            samples = sorted(
-                fmean(rng.choices(means, k=len(means))) for _ in range(draws)
-            )
-            interval = samples[draws // 40], samples[draws - draws // 40 - 1]
         comparison = Contrast(
             reference,
             treatment,
@@ -93,7 +110,7 @@ def contrasts(
             wins,
             losses,
             fmean(means) if means else None,
-            interval,
+            _family_interval(means, seed, draws),
         )
         result.append(asdict(comparison))
     return result

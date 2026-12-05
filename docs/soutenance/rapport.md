@@ -12,6 +12,24 @@ hypothèses, des références disponibles et d’une trace. Le projet distingue
 la validité d’un calcul, la justesse de l’interprétation et la qualité de
 l’explication.
 
+## Quatre applications du moteur
+
+| Chapitre | Exemple et calcul | Résultat |
+| --- | --- | --- |
+| Dénombrement | Choisir 3 objets distincts parmi 8, sans ordre ni remise. Le moteur calcule C(8,3). | 56 |
+| Probabilités | Dé équilibré, événement {5,6}. On divise les deux issues favorables par les six issues de l’univers. | 1/3 |
+| Variable discrète | Gain net de +1 ou −1. Les masses valent 1/3 et 2/3, donc E(X²) = 1 et E(X) = −1/3. | Var(X) = 8/9 dollar² |
+| Variable continue | Pour Z de loi normale centrée réduite, f(0) = 1/√(2π). | ≈ 0,398942, une densité |
+
+Les quatre résultats ont été reproduits avec le profil scénarisé. La
+normalisation et la répartition de la gaussienne se lisent sur deux axes
+différents. La hauteur de la densité en zéro ne représente pas une masse
+ponctuelle.
+
+![Densité de la loi normale centrée réduite, échantillonnée par ALEA](figures/graph-001-pdf.png)
+
+![Fonction de répartition de la loi normale centrée réduite](figures/graph-002-cdf.png)
+
 ## Formules et conditions d’application
 
 En univers fini équiprobable, P(A) = |A| / |Ω|. Pour un dé équilibré, les
@@ -36,6 +54,11 @@ d’éventuelles références entre étapes. La validation vérifie les types,
 les domaines et l’autorisation des outils. Le registre exécute le calcul
 et la CLI ou le navigateur présente la trace et exporte le contrat
 solution 1.0. Les notes et les outils peuvent être désactivés séparément.
+Les interfaces conversationnelles transmettent un suffixe borné de tours
+précédents au planificateur. L’interface affiche combien de tours ont été
+fournis. Les plans sont validés avant l’affichage du résultat, même lorsque
+le fournisseur transmet leurs fragments en continu. Le scénario hors ligne
+du gain au dé montre une question de suivi sur la variance et restitue 8/9.
 
 Le jeu de référence comporte 204 problèmes primaires répartis en 56
 familles, huit variantes et seize défis. La partition de développement
@@ -46,24 +69,49 @@ preuves, les graphiques et les comportements de clarification reposent
 sur des rubriques de revue. Les références de cours restent provisoires.
 [Jeu de référence](../../data/evaluation/reference-v1/README.md)
 
-## Expérience de classement
+## Mesures de recherche documentaire
 
-Les trois classements ont traité les mêmes 122 problèmes primaires de
-développement, avec cinq plis séparés par famille. Le budget fixe quatre
-concepts, six outils candidats et 1 600 unités de contexte.
+Les deux expériences ont traité les mêmes 122 problèmes primaires de
+développement, avec quatre concepts, six outils candidats et 1 600 unités
+de contexte. La comparaison Naive Bayes utilise cinq plis par famille.
+La comparaison des deux variantes de BM25 parcourt directement les 122
+questions, sans apprentissage.
 
-| Méthode | Rappel moyen des concepts | Rappel moyen des outils associés |
+| Méthode sur 122 problèmes | Rappel moyen des concepts | Rappel moyen des outils associés |
 | --- | ---: | ---: |
 | BM25 | 74,59 % | 52,60 % |
+| Balanced BM25 | 71,04 % | 69,54 % |
 | Naive Bayes | 0,00 % | 0,00 % |
 | Naive Bayes avec première place réservée à BM25 | 46,58 % | 33,47 % |
 
-Les cibles d’outils sont des associations de métadonnées. Elles
-n’établissent pas qu’un outil est nécessaire à une solution. Le classement
-statistique rencontre des classes absentes des plis d’apprentissage et
-peut écarter des candidats BM25. BM25 reste le réglage par défaut. Cette
-expérience mesure le rappel documentaire et n’implique aucune estimation
-d’exactitude des réponses. [Protocole et résultats](../benchmark.md)
+Le classement Naive Bayes a été évalué en cinq plis par famille. Les
+classes absentes des plis d’apprentissage et l’éviction de candidats BM25
+limitent son rappel. La variante Balanced BM25 alterne notes et outils à
+budget identique. Sur les 24 questions du pilote, l’association aux outils
+passe de 49,31 % à 65,97 % au budget de 1 600 unités, tandis que le rappel
+des concepts passe de 70,83 % à 61,11 %. Les deux variantes donnent les
+mêmes rappels à 2 400 unités sur ce pilote. Le rappel des outils s’appuie
+sur les associations du registre. Le lien avec la réussite mathématique
+reste à mesurer. [Protocole et résultats](../benchmark.md)
+
+## Analyse probabiliste des réponses
+
+Sur les questions primaires, on pose X = 1 si une réponse est jugée
+mathématiquement correcte par revue indépendante, et X = 0 sinon.
+Avec s succès sur n essais, la fréquence observée est p̂ = s/n.
+Une Bernoulli de paramètre p a une espérance p et une variance p(1−p).
+Le rapport calcule les valeurs descriptives en remplaçant p par p̂.
+La variance d’un indicateur ne mesure pas à elle seule l’incertitude sur p̂.
+
+La couverture rapporte les réponses aux n essais. L’exactitude sélective
+rapporte les succès aux seules réponses. Les erreurs, les clarifications,
+les abstentions et les échecs opérationnels ont des effectifs distincts.
+La justesse du calcul automatique est séparée de la revue de l’interprétation.
+Les comparaisons utilisent les mêmes questions. On moyenne les écarts par
+famille, puis on rééchantillonne les familles pour un intervalle descriptif
+lorsque plusieurs familles fournissent des paires. L’expérience est
+exploratoire. En l’absence de campagne authentifiée et revue, ces quantités
+de performance restent indisponibles.
 
 ## Estimation et décision
 
@@ -74,6 +122,10 @@ procédure sélectionne une observation par famille et évalue chaque
 prévision sur un pli tenu à l’écart. Le score de Brier compare les
 prévisions à une fréquence de référence obtenue sur l’apprentissage.
 Des effectifs insuffisants produisent une absence d’estimation.
+Le rejeu hors pli compare les pertes réalisées à celles d’une politique
+qui accepte toutes les propositions revues. Sans prévision disponible,
+le rejeu conserve l’action d’origine. Le rapport indique la couverture
+des prévisions et les abstentions recommandées.
 
 La comparaison optionnelle des pertes utilise
 E[L | répondre] = p L_correct + (1−p) L_incorrect, et une perte fixe
@@ -81,6 +133,12 @@ pour l’abstention. En cas d’égalité, la recommandation est l’abstention.
 La recommandation est journalisée séparément et le solveur conserve sa
 réponse. À ce stade, les vérifications d’intégration utilisent des
 annotations synthétiques. Aucune calibration réelle n’est établie.
+
+Dans l’exemple illustratif de l’application, 8 succès et 2 échecs partant
+de Beta(1,1) donnent Beta(9,3) et une moyenne de 3/4. Avec des pertes de
+0 pour une réponse correcte, 4 pour une erreur et 1 pour une abstention,
+les deux pertes attendues valent 1. La règle donne l’abstention à égalité.
+Ces dix observations sont des données d’illustration.
 [Modèle et limites](../probabilistic-reasoning.md)
 
 ## Limites et expérience suivante

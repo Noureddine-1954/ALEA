@@ -1,13 +1,23 @@
 """Portable observation-only reliability fits with runtime compatibility checks."""
 
 import hashlib
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from fractions import Fraction
 from pathlib import Path
 
+from alea.agent import Answer
 from alea.agent.plans import decode_json
-from alea.reasoning.reliability import DEFAULT_PRIOR, Estimate, Evidence, Reliability
+from alea.reasoning.reliability import (
+    DEFAULT_PRIOR,
+    Estimate,
+    Evidence,
+    LossPolicy,
+    ReasoningRecord,
+    Reliability,
+    observe,
+)
 from alea.retrieval.corpus import load_corpus
-from alea.settings import Settings
+from alea.settings import Backend, Settings
 
 RUNTIME_FIELDS = (
     "code_sha256",
@@ -124,3 +134,29 @@ def read_fit(path: Path, settings: Settings, *, knowledge: str) -> Reliability:
             raise ValueError("Duplicate reliability stratum")
         strata[key] = Estimate(successes, observations, DEFAULT_PRIOR)
     return Reliability(strata, provenance, minimum)
+
+
+def observe_configured(
+    answer: Answer, settings: Settings, *, full_resources: bool
+) -> ReasoningRecord:
+    reasoning = settings.reasoning
+    losses = LossPolicy(
+        Fraction(reasoning.correct_loss),
+        Fraction(reasoning.incorrect_loss),
+        Fraction(reasoning.abstain_loss),
+    )
+    record = observe(answer, policy=losses)
+    if not reasoning.observe or not reasoning.fit_path or answer.status != "solved":
+        return record
+    try:
+        if (
+            not full_resources
+            or answer.outcomes
+            or reasoning.ranking_fit_path
+            or settings.model.backend == Backend.MOCK
+        ):
+            raise ValueError("Fit requires a real full-resource verified policy")
+        fit = read_fit(Path(reasoning.fit_path), settings, knowledge=answer.fingerprint)
+        return observe(answer, fit, policy=losses)
+    except (OSError, ValueError, RecursionError):
+        return replace(record, fallback="incompatible_fit")

@@ -1,18 +1,8 @@
 # ALEA completion progress
 
-The current AGENTS.md requests the complete project. The referenced
-PROJECT_SPEC.md and the stated final checklist were absent from the working
-tree at audit. The preceding specification is available in Git at
-`c8e2db8:AGENTS.md`. Use its mathematical and authorization constraints
-with the explicit deliverables in the current contract.
-
-| Priority | Work and evidence required |
-| --- | --- |
-| 1 | Finish Stage 06 ranking, runtime evidence, calibration workflow, expected loss and independent controls. Verify leakage, authorization and deterministic fallback tests. |
-| 2 | Complete scientific evaluation and paired resource ablations with frozen manifests, offline validation and genuine observations from authorized runs. |
-| 3 | Finish graph coverage and the interactive application. Verify actual user flows, resource controls, saved solutions and rendering. |
-| 4 | Prepare academic report, slides and reproducible demo. Reconcile the provisional curriculum with authorized original sources when supplied. |
-| 5 | Audit every deliverable and record verified, pending and externally blocked items in FINAL_STATUS.md. |
+The operational roadmap is [COMPLETION_PLAN.md](COMPLETION_PLAN.md).
+The entries below retain evidence from earlier milestones. Read
+[FINAL_STATUS.md](FINAL_STATUS.md) for the latest verification and blockers.
 
 Stages 06.1–06.2 are present in the working tree with offline regression
 evidence. Earlier milestones supply the registered math engine, solution 1.0,
@@ -136,3 +126,114 @@ Render verification still requires Matplotlib.
   Reliability fitting and Stage 07.2 depend on genuinely reviewed outcomes.
   The immediate blocker is a valid, authorized Groq credential and quota.
   Exact commands are in [the pilot protocol](benchmark.md#stage-071-pilot).
+
+## Final development and handoff
+
+- Rechecked the local mathematical inventory at revision `09e0f1c`. It
+  contains 88 authorized tools and 65 knowledge chunks. The provisional
+  audit maps 59 concepts across the four chapters. The official-source
+  folders contain only placeholders.
+- Added the bounded five-trial E operational pilot to the existing
+  evaluator. The offline audit found four scalar keys and one rubric.
+  The 24-question A–E selection contains 12 multi-step questions and two
+  direct computations. Prepared the single-arm held-out scope of 82
+  primary questions and verified its selection and reviewer packet offline.
+- Completed the reviewed analysis with descriptive Bernoulli moments,
+  interpretation-conditioned counts and family-level contrasts. The
+  calibration report now compares out-of-fold realized losses with always
+  answering. It records fallbacks and abstentions. Tests use synthetic
+  annotations. An empirical fit still requires enough independent reviews.
+- Connected the solver, measured retrieval comparison and probabilistic
+  reasoning in the existing bilingual web interface. The application can
+  load an explicitly supplied reviewed report. Its illustrative Beta
+  example uses specified counts and losses and leaves solver decisions
+  under the existing policy.
+- Updated the French report, demonstration guide and nine-slide deck.
+  Reproduced the four examples and rendered the normal density and CDF
+  through the existing solver and graph layer.
+- A valid, authorized Groq credential and confirmed quota remain the
+  immediate external dependencies. Start with the authentication-only
+  check and five-trial operational pilot, then the 120-trial A–E experiment.
+  No provider pacing, prompt tuning or reliability deployment was added.
+
+## Pre-experiment freeze
+
+- Exported and collected four Git revisions independently of the working
+  tree. Counts were 530 at `9751b93` and `c8e2db8`, 556 at `010b505`,
+  and 562 at `09e0f1c` and in the current working tree. Each later
+  collection contains all cases from the earlier one when the same
+  Pytest ID strategy is used.
+- Matched every one of the 25 cache-only node IDs to a current test case
+  using Pytest's legacy long-string ID strategy. Six genuine cases were
+  added between the 556- and 562-case collections. The resulting cache
+  arithmetic can yield 581 labels, but the historical 581-passing claim
+  has no matching original execution report in the available evidence.
+- Reproduced the 69.54% Balanced BM25 result with byte-for-byte matched
+  reports from HEAD, the working tree, and the previous saved run.
+  Reproduced the standard BM25 and both Naive Bayes variants on the same
+  development dataset. The 76.09% run's implementation, settings and
+  raw report were unavailable. No retrieval behavior was changed.
+- Verified that the current authentication probe fails locally without
+  `GROQ_API_KEY`. Revision `09e0f1c` contains a tracked credential-shaped
+  value in `.grok_api_key`. It was never printed or sent. Rotation by its
+  owner is required before supplying a fresh credential.
+- Feature development is frozen. See the [acceptance findings](FINAL_STATUS.md#pre-experiment-freeze)
+  and [experiment commands](benchmark.md#stage-071-pilot).
+
+## Conversational experience upgrade
+
+- Preserved the localhost Python app, authorized tools, solution 1.0 and the
+  single-turn evaluation protocol. Added shared conversation limits of six
+  previous turns and 4,800 characters. Previous turns are untrusted evidence
+  and browser and terminal stores are local.
+- Implemented light and dark chat layouts, searchable conversations,
+  editing and regeneration, resource and profile controls, offline KaTeX,
+  math tables, inline graphs and exact downloads. Chromium exercised the
+  two-turn dice demo, history after reload, editing, regeneration, deletion,
+  language switching, settings and 390px mobile layout. Ten captures are
+  under `runs/conversation-preview/`. Visual approval has been requested.
+- Added actual NDJSON execution stages and an opt-in SSE transport for
+  conversation-capable profiles. Transport tests verify that a complete
+  private plan is reconstructed before validation and incomplete streams
+  fail closed. No authorized real-provider streaming claim is made.
+- Verified the interactive terminal in a real PTY. The offline dice
+  follow-up returned 8/9, and the normal demo exported graphs. The terminal
+  provides prompt completion where Readline is present, multiline input,
+  local resume, resource switches and factual progress.
+- The locked suite passed 565 tests and 96 subtests. Strict mypy, Flake8,
+  Ruff lint and formatting, and whitespace validation passed. Python
+  dependencies stayed unchanged. KaTeX 0.16.25 is bundled for offline web
+  math with its MIT license. The downloaded npm archive SHA-256 is
+  `02d90b1189affc2db16cda01dda5c9fbb7a9fc3767dae0ef542560a7f16c642f`.
+- The Groq metadata probe still stops locally for missing `GROQ_API_KEY`.
+  No real trial was launched, the mathematical performance targets remain
+  unmeasured, and any model, prompt or retrieval optimization awaits
+  independently reviewed development failures.
+
+## Real-use response quality
+
+- A local malformed request and an upstream rejection now have separate
+  diagnostics. Provider diagnostics record the category, HTTP status, known
+  type and code, a safe message, and request-size/settings metadata.
+  Arbitrary provider prose and failed generations are never returned.
+  Permanent request rejections stop after one attempt. A known JSON
+  generation error can trigger a bounded, changed correction request.
+- Added explicit plan outcomes for multiple subquestions. Each verified
+  result references its checked step in the new `exercise-1.0` artifact.
+  Shared calculation steps are reused. A failed subquestion can coexist
+  with an independently checked answer. Single-answer and legacy tools
+  keep the strict solution 1.0 projection.
+- The web and interactive terminal share derivations built from executed
+  operations and operands. The web renders their formulas in LaTeX and
+  keeps implementation details in the existing disclosure. The prompt
+  asks for material assumptions, such as the number of trials, and the
+  conversational clients only attach history for recognizable follow-ups.
+- Development fixtures use synthetic plans. Independent enumeration of
+  the supplied urn verified 30 of 120 draws for the first result and
+  20 of 64 qualifying draws for the conditional result. Tests also checked
+  partial success, exact artifact validation, and both single-toss coin
+  outcomes. Chromium confirmed the offline explanatory response.
+- The authorization probe still reports a missing fresh Groq credential.
+  No upstream replay of the reported HTTP 400 or review of unfamiliar
+  live responses could be performed. Existing rate-limit evidence comes
+  from a different request. See the [acceptance record](FINAL_STATUS.md).

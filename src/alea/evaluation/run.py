@@ -28,7 +28,12 @@ from alea.agent.render import render
 from alea.config import load_settings
 from alea.evaluation.dataset import Case, Question, check_split, load_cases
 from alea.evaluation.paired import contrasts
-from alea.evaluation.pilot import linked_tools, select_pilot
+from alea.evaluation.pilot import (
+    linked_tools,
+    select_operational,
+    select_pilot,
+    select_primary,
+)
 from alea.evaluation.reference import (
     DatasetName,
     ReferenceDataset,
@@ -93,6 +98,8 @@ class Prediction:
     reference_verification: str | None = None
     reference_behavior: str | None = None
     solution: object = None
+    exercise: object = None
+    provider_diagnostic: dict[str, object] | None = None
     answer_verification: str | None = None
     clarification_correct: bool | None = None
     retrieval_recall: float | None = None
@@ -145,6 +152,7 @@ def _direct(
         packet = decode_json(reply)
     except ProviderError as error:
         prediction.status, prediction.message = "backend_unavailable", str(error)
+        prediction.provider_diagnostic = error.diagnostic
         return
     except MathLimitError as error:
         prediction.status, prediction.message = "resource_limit", str(error)
@@ -202,6 +210,8 @@ def _planned(
     prediction.status, prediction.message = answer.status, answer.message
     prediction.result = packet["result"]
     prediction.solution = packet["solution"]
+    prediction.exercise = packet.get("exercise")
+    prediction.provider_diagnostic = answer.diagnostic
     prediction.answer_verification = packet["solution"]["verification"]
     prediction.attempts = answer.attempts
     prediction.valid_plans = answer.valid_plans
@@ -637,6 +647,23 @@ def audit_reference(settings: Settings, split: str) -> tuple[str, ReferenceDatas
     return knowledge, heldout
 
 
+def _reference_selection(
+    reference: ReferenceDataset,
+    settings: Settings,
+    *,
+    pilot: bool,
+    operational: bool,
+    primary: bool,
+) -> tuple[list[Question], dict[str, object] | None]:
+    if operational:
+        return select_operational(reference, settings.evaluation.seed)
+    if pilot:
+        return select_pilot(reference, settings.evaluation.seed)
+    if primary:
+        return select_primary(reference)
+    return reference.questions, None
+
+
 def run(
     settings: Settings,
     split: str,
@@ -646,9 +673,17 @@ def run(
     resume: bool = False,
     dataset: DatasetName = "legacy",
     pilot: bool = False,
+    operational: bool = False,
+    primary: bool = False,
 ) -> None:
-    if pilot and (dataset, split) != ("reference-v1", "dev"):
-        raise ValueError("The pilot requires --dataset reference-v1 --split dev")
+    if sum((pilot, operational, primary)) > 1:
+        raise ValueError("Choose one reference selection")
+    if (pilot or operational) and (dataset, split) != ("reference-v1", "dev"):
+        raise ValueError("Pilot selections require --dataset reference-v1 --split dev")
+    if primary and dataset != "reference-v1":
+        raise ValueError("Primary selection requires --dataset reference-v1")
+    if operational and (modes != ("E",) or settings.evaluation.repetitions != 1):
+        raise ValueError("The operational pilot requires mode E and one repetition")
     if "D-balanced" in modes and (dataset, split) != ("reference-v1", "dev"):
         raise ValueError("D-balanced is a reference development experiment")
     if settings.model.backend == Backend.MOCK:
@@ -657,18 +692,19 @@ def run(
     selected: list[Case] | list[Question]
     if dataset == "reference-v1":
         knowledge, reference = audit_reference(settings, split)
-        fingerprint, selected = reference.fingerprint, reference.questions
+        fingerprint = reference.fingerprint
+        selected, selection = _reference_selection(
+            reference, settings, pilot=pilot, operational=operational, primary=primary
+        )
     elif dataset == "legacy":
         knowledge, fingerprint, selected = audit(settings, split)
+        selection = None
     else:
         raise ValueError("Unknown evaluation dataset")
     metadata = manifest(settings, split, fingerprint, knowledge, modes)
     metadata["dataset"] = reference.provenance if reference else {"name": "legacy"}
-    if pilot:
-        assert reference is not None
-        selected, metadata["selection"] = select_pilot(
-            reference, settings.evaluation.seed
-        )
+    if selection is not None:
+        metadata["selection"] = selection
     manifest_path = output / "manifest.json"
     checkpoint_path = output / "predictions.partial.jsonl"
     rows: list[Prediction] = []
@@ -797,9 +833,16 @@ def main() -> int:
         "--dataset", choices=("legacy", "reference-v1"), default="legacy"
     )
     parser.add_argument("--mode", choices=AVAILABLE_MODES, action="append")
-    parser.add_argument(
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument(
         "--pilot", action="store_true", help="Select 24 development roots."
     )
+    subset.add_argument(
+        "--operational-pilot",
+        action="store_true",
+        help="Select five development roots in mode E with one repetition.",
+    )
+    subset.add_argument("--primary", action="store_true", help="Select primary roots.")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument(
@@ -813,15 +856,22 @@ def main() -> int:
         settings = load_settings(
             args.config, profile=args.profile, overrides=dict(args.set)
         )
-        if args.pilot and (args.dataset, args.split) != ("reference-v1", "dev"):
-            parser.error("--pilot requires --dataset reference-v1 --split dev")
+        if (args.pilot or args.operational_pilot) and (args.dataset, args.split) != (
+            "reference-v1",
+            "dev",
+        ):
+            parser.error("Pilot selections require --dataset reference-v1 --split dev")
+        if args.primary and args.dataset != "reference-v1":
+            parser.error("--primary requires --dataset reference-v1")
         if args.audit:
             if args.dataset == "reference-v1":
                 knowledge, reference = audit_reference(settings, args.split)
-                questions, selection = (
-                    select_pilot(reference, settings.evaluation.seed)
-                    if args.pilot
-                    else (reference.questions, None)
+                questions, selection = _reference_selection(
+                    reference,
+                    settings,
+                    pilot=args.pilot,
+                    operational=args.operational_pilot,
+                    primary=args.primary,
                 )
                 count, fingerprint = len(questions), reference.fingerprint
                 provenance = reference.provenance
@@ -864,11 +914,17 @@ def main() -> int:
         run(
             settings,
             args.split,
-            tuple(dict.fromkeys(args.mode or MODES)),
+            tuple(
+                dict.fromkeys(
+                    args.mode or (("E",) if args.operational_pilot else MODES)
+                )
+            ),
             output,
             resume=args.resume,
             dataset=cast(DatasetName, args.dataset),
             pilot=args.pilot,
+            operational=args.operational_pilot,
+            primary=args.primary,
         )
     except KeyboardInterrupt:
         return 130

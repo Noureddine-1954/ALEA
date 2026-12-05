@@ -9,12 +9,13 @@ from pathlib import Path
 
 from alea.config import load_settings
 from alea.evaluation.figures import plot_rates
-from alea.evaluation.paired import contrasts
-from alea.evaluation.pilot import select_pilot
+from alea.evaluation.paired import contrasts, family_success
+from alea.evaluation.pilot import select_pilot, select_primary
 from alea.evaluation.reference import load_reference
 from alea.evaluation.run import Prediction, metrics
 from alea.evaluation.scoring import ratio
 from alea.reasoning.artifact import sha256
+from alea.reasoning.probability import Bernoulli, empirical_probability
 
 FIELDS = (
     "overall_correct",
@@ -33,18 +34,22 @@ def review(
 ) -> dict[str, object]:
     result = json.loads(raw)
     manifest = result["manifest"]
-    dataset = load_reference(directory, "development")
+    split = manifest["split"]
+    if split not in ("dev", "test"):
+        raise ValueError("Expected a development or held-out reference campaign")
+    dataset = load_reference(directory, "development" if split == "dev" else "held-out")
     if (
-        manifest["split"] != "dev"
-        or manifest["dataset_sha256"] != dataset.fingerprint
+        manifest["dataset_sha256"] != dataset.fingerprint
         or manifest["dataset"] != dataset.provenance
         or manifest["model"]["backend"] not in ("local_llama", "openai_compatible")
     ):
-        raise ValueError("Expected results from a real reference development campaign")
+        raise ValueError("Expected results from a real reference campaign")
     seed = manifest["evaluation_seed"]
-    questions, selection = select_pilot(dataset, seed)
+    questions, selection = (
+        select_pilot(dataset, seed) if split == "dev" else select_primary(dataset)
+    )
     if selection != manifest.get("selection"):
-        raise ValueError("Run selection does not match the frozen pilot")
+        raise ValueError("Run selection does not match the frozen reference scope")
     rows = [Prediction(**item) for item in result["predictions"]]
     trial_ids = {(r.id, r.mode, r.repetition) for r in rows}
     if len(trial_ids) != len(rows) or trial_ids != set(
@@ -55,6 +60,16 @@ def review(
         raise ValueError("Expected a complete, paired pilot")
 
     by_id = {q.id: q for q in questions}
+    if any(
+        (row.family, row.chapter, row.expected_status)
+        != (
+            dataset.keys[row.id].family,
+            dataset.keys[row.id].chapter,
+            dataset.keys[row.id].status,
+        )
+        for row in rows
+    ):
+        raise ValueError("Trial annotations do not match the frozen reference scope")
     digest = sha256(raw)
     solved = {index: row for index, row in enumerate(rows) if row.status == "solved"}
     if annotations is None:
@@ -124,10 +139,34 @@ def review(
     ]
     summary = {}
     for mode in manifest["modes"]:
-        labels = [values for i, values in outcomes.items() if solved[i].mode == mode]
-        stats = metrics([row for row in reviewed if row.mode == mode])
+        labels = {i: values for i, values in outcomes.items() if solved[i].mode == mode}
+        trials = [row for row in reviewed if row.mode == mode]
+        stats = metrics(trials)
+        successes = sum(row.correct is True for row in trials)
+        model = Bernoulli(empirical_probability(successes, len(trials)))
+        stats["bernoulli"] = {
+            "successes": successes,
+            "trials": len(trials),
+            "mean": str(model.mean),
+            "variance": str(model.variance),
+        }
+        stats["family_success"] = family_success(trials, seed=seed)
+        modeled = [
+            i for i, values in labels.items() if values["modeling_correct"] is True
+        ]
+        modeled_families = len({solved[i].family for i in modeled})
+        modeled_successes = sum(labels[i]["overall_correct"] is True for i in modeled)
+        stats["correctness_given_correct_modeling"] = {
+            "reviewed": len(modeled),
+            "successes": modeled_successes,
+            "families": modeled_families,
+            "minimum_families": 5,
+            "rate": ratio(modeled_successes, len(modeled))
+            if modeled_families >= 5
+            else None,
+        }
         for field in FIELDS[1:]:
-            counts = Counter(values[field] for values in labels)
+            counts = Counter(values[field] for values in labels.values())
             stats[field] = {
                 "rate": ratio(counts[True], counts[True] + counts[False]),
                 "reviewed": counts[True] + counts[False],
@@ -136,7 +175,7 @@ def review(
     if figure is not None:
         plot_rates(
             figure,
-            "Independently reviewed development pilot",
+            "Independently reviewed reference evaluation",
             {
                 label: {mode: stats[key] for mode, stats in summary.items()}
                 for label, key in (
@@ -147,9 +186,12 @@ def review(
             },
         )
     return {
+        "schema": "alea-reviewed-reference-1",
         "results_sha256": digest,
         "annotations_sha256": sha256(annotation_bytes),
         "reviewed_answers": len(outcomes),
+        "split": split,
+        "model": manifest["model"]["id"],
         "metrics": summary,
         "paired_family_contrasts": contrasts(reviewed, seed=seed),
     }

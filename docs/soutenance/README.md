@@ -56,24 +56,33 @@ Les réponses attendues reposent sur des calculs indépendants. On distingue la
 couverture, la réussite globale, l’exactitude parmi les réponses et la qualité
 des demandes de clarification.
 
-La vérification de Phase B établit 60 outils et 61 fiches provisoires. Sur
-28 questions de développement en recherche documentaire, le rappel de source
-mesuré atteint 94,64 % à k=1 et 100 % à k=4. L’amélioration de Phase C sur
-l’union concerne une question de développement. Le rappel n’est pas une
-mesure de résolution. Aucune précision, latence ou consommation GPU de
-modèle réel n’a été mesurée dans cette session.
+La vérification historique de Phase B recensait 60 outils et 61 fiches
+provisoires et rapportait 94,64 % de rappel à k=1. Avec le corpus et le
+classement du gel actuel, le même diagnostic de 28 questions de
+développement donne 91,07 % à k=1 et 100 % à k=4. Ces taux mesurent le
+rappel des sources. La réussite mathématique, la latence et la consommation
+du modèle réel restent à mesurer.
 
 ## Démonstration
 
-1. Ouvrir la session `make run ARGS="--profile local"` après un diagnostic
-   réussi sur le serveur autorisé.
-2. Présenter un calcul d’équiprobabilité avec un dé équilibré. Montrer
-   la fraction, la source et l’hypothèse de modélisation.
-3. Poser un exercice à étapes de tirages sans remise. Afficher la trace pour
-   suivre le passage du dénombrement à la probabilité.
-4. Poser un énoncé ambigu où la remise de la boule est inconnue. Montrer
-   la clarification demandée. Si le modèle se trompe, relever le résultat
-   tel quel.
+1. Ouvrir `uv run --locked --offline --extra visualization python -m alea.web --profile mock`,
+   puis accéder à `http://127.0.0.1:8765`.
+2. Choisir les exemples des combinaisons, du dé équilibré, de la variance
+   du gain et de la densité normale. Activer les graphiques pour la normale.
+3. Dans la conversation sur le gain au dé, poser « Et la variance du gain ? »
+   après le résultat 1/3. Lire 8/9 et ouvrir les détails de la solution.
+   Choisir ensuite le dé biaisé pour montrer la demande de clarification.
+4. Montrer le rappel mesuré dans Expériences et l’exemple Beta–Bernoulli
+   dans Raisonnement probabiliste. Expliquer l’égalité des pertes attendues.
+5. Pour une démonstration réelle, utiliser un profil autorisé uniquement
+   après le diagnostic et le pilote opérationnel décrits dans le protocole.
+
+Dans le terminal, lancer `uv run --locked --offline alea --profile mock`,
+puis utiliser `/demo win`, le même suivi sur la variance, `/trace` et
+`/export`. Pour exporter des figures avec l’extra de visualisation, utiliser
+`/demo normal` puis `/graphs`. Les commandes `/history` et `/resume ID`
+rouvrent une conversation sauvegardée. Les deux interfaces utilisent le même
+moteur et bornent le contexte des tours précédents.
 
 Préparer ces commandes de secours hors ligne avec l’environnement verrouillé.
 
@@ -132,15 +141,17 @@ Le document peut être présenté hors ligne ou imprimé en PDF en format
 paysage. Le diagnostic de rappel présenté dans ces supports est distinct
 des mesures historiques de Phase B mentionnées ci-dessus.
 
-Pour la répétition scénarisée, exécuter les trois commandes séparément.
+Pour la répétition scénarisée, exécuter les commandes séparément.
 Le dé biaisé retourne le code de sortie 2 pour une clarification.
 
 ```sh
 uv run --locked --offline alea solve --profile mock --demo win --format json
+uv run --locked --offline alea solve --profile mock --demo combinations --format json
 uv run --locked --offline alea solve --profile mock --demo variance --format json
+uv run --locked --offline --extra visualization alea solve --profile mock \
+  --demo normal --graphs --sample-graphs --graph-dir runs/demo-figures
 uv run --locked --offline alea solve --profile mock --demo biased --format json
 ```
 
-Les valeurs exactes attendues et observées lors de la répétition sont
-respectivement 1/3 et 8/9. La troisième réponse demande les probabilités
-manquantes.
+Les valeurs observées sont 1/3, 56, 8/9 et une densité d’environ 0,398942.
+Pour le dé biaisé, le solveur demande les probabilités manquantes.

@@ -316,9 +316,13 @@ renderer the locations of density jumps.
 
 ## Graphical capabilities
 
-These are proposed educational outputs for the mapped concepts. The source
-course is needed to confirm which are required by the instructor. There is
-no mathematical graph data implementation in Stage 01.
+The entries below describe the mathematical data requirements for mapped
+concepts. The instructor’s required graph scope still depends on the
+authorized course. The current visualization layer can export rooted
+probability trees, discrete masses and cumulative steps, and supported
+continuous density, cumulative and interval plots from typed solution data
+or bounded sampling through authorized tools. The table also records
+educational requirements beyond the current graphical exports.
 
 | Family | Required data and semantics |
 | --- | --- |

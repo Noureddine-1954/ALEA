@@ -10,6 +10,8 @@ from alea.solution import (
     Approximation,
     Collection,
     Distribution,
+    ExercisePart,
+    ExerciseSolution,
     Expression,
     Finite,
     MathematicalModel,
@@ -147,7 +149,7 @@ def from_answer(answer: Answer) -> Solution:
         if s.checked
         and s.citation
         and s.attempt == answer.attempts
-        and status == "solved"
+        and status in {"solved", "partially_solved"}
     ]
     sources.extend(s.source_id for s in answer.direct_sources)
     if answer.modeling_source:
@@ -241,3 +243,33 @@ def from_answer(answer: Answer) -> Solution:
         attempts=answer.attempts,
         execution_status=answer.status,
     )
+
+
+def exercise_from_answer(
+    answer: Answer, solution: Solution | None = None
+) -> ExerciseSolution | None:
+    if not answer.outcomes:
+        return None
+    base = solution if solution is not None else from_answer(answer)
+    steps = {
+        step.id: step.result
+        for step in base.steps
+        if step.attempt == base.attempts and step.checked
+    }
+    issue = (
+        "Le calcul nécessaire à cette question n’a pas pu être validé."
+        if answer.language == "fr"
+        else "The calculation needed for this question could not be verified."
+    )
+    parts = []
+    for item in answer.outcomes:
+        value = steps.get(item.answer_ref)
+        parts.append(
+            ExercisePart(
+                item.question,
+                item.answer_ref if value is not None else None,
+                value,
+                "" if value is not None else item.issue or issue,
+            )
+        )
+    return ExerciseSolution("exercise-1.0", base, tuple(parts))

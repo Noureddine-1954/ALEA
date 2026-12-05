@@ -361,9 +361,7 @@ def test_solve_and_interactive_apply_the_same_resource_switches(
 
 @pytest.mark.parametrize("demo", ["win", "loss", "mean", "variance"])
 @pytest.mark.parametrize("knowledge", [False, True])
-def test_scripted_demo_without_tools(
-    demo: str, knowledge: bool
-) -> None:
+def test_scripted_demo_without_tools(demo: str, knowledge: bool) -> None:
     from alea.agent.provider import DEMO_QUESTIONS
 
     answer = solve(
@@ -387,9 +385,7 @@ def test_scripted_demo_without_tools(
         ("variance", "variance"),
     ],
 )
-def test_scripted_demo_with_missing_required_tool(
-    demo: str, tool: str
-) -> None:
+def test_scripted_demo_with_missing_required_tool(demo: str, tool: str) -> None:
     from alea.agent.provider import DEMO_QUESTIONS
 
     answer = solve(

@@ -58,12 +58,20 @@ class Grounding:
 
 
 @dataclass(frozen=True)
+class Outcome:
+    question: str
+    answer_ref: str
+    issue: str
+
+
+@dataclass(frozen=True)
 class Plan:
     steps: tuple[Step, ...]
     answer_ref: str
     assumptions: tuple[str, ...]
     grounding: Grounding | None = None
     conditions: tuple[Condition, ...] = ()
+    outcomes: tuple[Outcome, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -284,7 +292,9 @@ def parse(
     if data.get("status") in ("needs_clarification", "unsupported"):
         _fields(data, "status", "message")
         return Stop(data["status"], _text(data["message"]))
-    optional = tuple(key for key in ("grounding", "conditions") if key in data)
+    optional = tuple(
+        key for key in ("grounding", "conditions", "outcomes") if key in data
+    )
     _fields(data, "status", "steps", "assumptions", "answer_ref", *optional)
     if data["status"] != "ready":
         raise PlanError("Unknown plan status")
@@ -377,7 +387,62 @@ def parse(
         check_condition(condition, producers[condition.step])
         conditions.append(condition)
         seen.add(key_pair)
-    return Plan(tuple(steps), answer, notes, grounding, tuple(conditions))
+    outcomes = _outcomes(data.get("outcomes", []), question, prior, answer)
+    return Plan(tuple(steps), answer, notes, grounding, tuple(conditions), outcomes)
+
+
+def numbered_questions(question: str) -> tuple[str, ...]:
+    """Recognize explicit numbered question lines, without splitting their setup."""
+    lines = re.findall(r"(?m)^\s*([1-9]\d*)[.)]\s+([^\n]+\?)\s*$", question)
+    if len(lines) < 2 or [index for index, _ in lines] != [
+        str(n) for n in range(1, len(lines) + 1)
+    ]:
+        return ()
+    return tuple(text for _, text in lines)
+
+
+def _outcomes(
+    data: object, question: str, prior: Mapping[str, object], primary: str
+) -> tuple[Outcome, ...]:
+    if not isinstance(data, list) or len(data) > 12:
+        raise PlanError("Expected at most twelve subquestion outcomes")
+    numbered = numbered_questions(question)
+    if numbered and len(numbered) != len(data):
+        raise PlanError("List every numbered subquestion in outcomes, in order")
+    result = []
+    start = 0
+    for index, row in enumerate(data):
+        fields = _fields(row, "question", "answer_ref", "issue")
+        text = _text(fields["question"])
+        ref, issue = fields["answer_ref"], fields["issue"]
+        if (
+            not isinstance(ref, str)
+            or not isinstance(issue, str)
+            or bool(ref) == bool(issue.strip())
+            or (ref and ref not in prior)
+            or len(issue) > 350
+            or (issue and has_numeric_claim(issue))
+            or len(text) > 1200
+        ):
+            raise PlanError(
+                "Each subquestion needs one checked step or an explicit issue"
+            )
+        if numbered:
+            original = numbered[index]
+            if text.replace("’", "'").split() != original.replace("’", "'").split():
+                raise PlanError("Quote each numbered subquestion in the original order")
+            text = original
+        position = question.find(text, start)
+        if position < 0:
+            raise PlanError("Quote each subquestion verbatim, in the original order")
+        start = position + len(text)
+        result.append(Outcome(text, ref, issue.strip()))
+    if (
+        result
+        and next((row.answer_ref for row in result if row.answer_ref), "") != primary
+    ):
+        raise PlanError("answer_ref must select the first executable subquestion")
+    return tuple(result)
 
 
 def reference_bindings(arg: Argument, path: str) -> Iterator[tuple[str, Ref]]:

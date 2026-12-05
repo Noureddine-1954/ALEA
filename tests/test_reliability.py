@@ -100,8 +100,20 @@ def test_calibration_uses_only_held_back_development_families() -> None:
     assert report.brier is not None and 0 < report.brier < Fraction(1, 100)
     assert sum(bucket.observations for bucket in report.bins) == len(roots)
     assert all(bucket.observed_rate == 1 for bucket in report.bins)
+    assert report.replay_mean_loss == report.always_answer_mean_loss == 0
+    negative = cross_validate(
+        directory,
+        [Review(review.question_id, evidence, False) for review in reviews],
+        folds=5,
+        seed=42,
+        minimum_families=2,
+    )
+    assert negative.policy_abstentions == len(reviews)
+    assert negative.replay_mean_loss == 1
+    assert negative.always_answer_mean_loss == 4
     empty = cross_validate(directory, reviews[:1], folds=5, seed=42, minimum_families=2)
     assert empty.scored == 0 and empty.brier is None
+    assert empty.replay_mean_loss == empty.always_answer_mean_loss == 0
     with pytest.raises(ValueError, match="primary development"):
         cross_validate(
             directory,

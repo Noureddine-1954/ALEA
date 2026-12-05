@@ -1,0 +1,68 @@
+[
+  {
+    "dataset_sha256": "b2090c4d0ac5c79316467981d72a5e8a173b313a147b9d8c329d3107ba12969a",
+    "corpus_sha256": "9e3faebcb0d6652aca1e3d6ce39112948392ec2aab57ba758f7664b60481be70",
+    "context_limit": 1600,
+    "tool_limit": 6,
+    "arms": {
+      "bm25": {
+        "questions": 24,
+        "linked_tool_targets": 24,
+        "concept_recall": 0.7083333333333334,
+        "linked_tool_recall": 0.4930555555555556,
+        "mean_context_units": 1546.125
+      },
+      "balanced_bm25": {
+        "questions": 24,
+        "linked_tool_targets": 24,
+        "concept_recall": 0.611111111111111,
+        "linked_tool_recall": 0.6597222222222222,
+        "mean_context_units": 1520.8333333333333
+      }
+    }
+  },
+  {
+    "dataset_sha256": "b2090c4d0ac5c79316467981d72a5e8a173b313a147b9d8c329d3107ba12969a",
+    "corpus_sha256": "9e3faebcb0d6652aca1e3d6ce39112948392ec2aab57ba758f7664b60481be70",
+    "context_limit": 1600,
+    "tool_limit": 6,
+    "arms": {
+      "bm25": {
+        "questions": 122,
+        "linked_tool_targets": 122,
+        "concept_recall": 0.7459016393442623,
+        "linked_tool_recall": 0.5259562841530055,
+        "mean_context_units": 1560.295081967213
+      },
+      "balanced_bm25": {
+        "questions": 122,
+        "linked_tool_targets": 122,
+        "concept_recall": 0.7103825136612022,
+        "linked_tool_recall": 0.6953551912568305,
+        "mean_context_units": 1534.7377049180327
+      }
+    }
+  },
+  {
+    "dataset_sha256": "b2090c4d0ac5c79316467981d72a5e8a173b313a147b9d8c329d3107ba12969a",
+    "corpus_sha256": "9e3faebcb0d6652aca1e3d6ce39112948392ec2aab57ba758f7664b60481be70",
+    "context_limit": 2400,
+    "tool_limit": 12,
+    "arms": {
+      "bm25": {
+        "questions": 24,
+        "linked_tool_targets": 24,
+        "concept_recall": 0.7083333333333334,
+        "linked_tool_recall": 0.7118055555555555,
+        "mean_context_units": 2243.625
+      },
+      "balanced_bm25": {
+        "questions": 24,
+        "linked_tool_targets": 24,
+        "concept_recall": 0.7083333333333334,
+        "linked_tool_recall": 0.7118055555555555,
+        "mean_context_units": 2243.625
+      }
+    }
+  }
+]

@@ -14,7 +14,7 @@ from alea.agent.provider import Request
 from alea.config import load_settings
 from alea.evaluation import run as runner
 from alea.evaluation.dataset import Question
-from alea.evaluation.pilot import select_pilot
+from alea.evaluation.pilot import select_operational, select_pilot, select_primary
 from alea.evaluation.pilot_review import review
 from alea.evaluation.reference import (
     check_reference_split,
@@ -157,6 +157,14 @@ def test_pilot_is_chapter_balanced_and_independent_of_input_order() -> None:
     }
     assert all(key.partition == "core" and key.variant_of is None for key in keys)
     assert select_pilot(dataset, 43)[0] != selected
+    operations, manifest = select_operational(dataset, 42)
+    assert len({dataset.keys[q.id].family for q in operations}) == 5
+    assert {dataset.keys[q.id].chapter for q in operations} == set(
+        key.chapter for key in keys
+    )
+    assert dataset.keys[operations[-1].id].category == "multi_step"
+    assert manifest["question_ids"] == [q.id for q in operations]
+    assert len(select_primary(dataset)[0]) == 122
 
 
 def test_pilot_resume_keeps_auth_failure_and_retries_only_pending_row(
@@ -218,8 +226,21 @@ def test_pilot_resume_keeps_auth_failure_and_retries_only_pending_row(
     annotation_file.write_text(json.dumps(annotated))
     verified = review(DATA, raw, annotation_file)
     assert verified["reviewed_answers"] == 144
+    assert verified["split"] == "dev"
     with pytest.raises(ValueError, match="different result bytes"):
         review(DATA, raw + b"\n", annotation_file)
+    operational = tmp_path / "operational"
+    runner.run(
+        settings, "dev", ("E",), operational, dataset="reference-v1", operational=True
+    )
+    ops = json.loads((operational / "results.json").read_text())
+    assert len(ops["predictions"]) == 5
+    assert ops["manifest"]["selection"] == select_operational(dataset, 42)[1]
+
+    final = tmp_path / "frozen"
+    runner.run(settings, "test", ("E",), final, dataset="reference-v1", primary=True)
+    packet = review(DATA, (final / "results.json").read_bytes())
+    assert isinstance(entries := packet["entries"], list) and len(entries) == 82
 
 
 def test_reference_run_scores_the_typed_planned_result(

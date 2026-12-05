@@ -5,6 +5,11 @@ they do not authorize tools. Each step has exactly id, tool, args and optionally
 Use a listed source identifier when applicable.
 Otherwise omit source or use an empty string. Never use null as a step source.
 Use only quantities justified by the question. State necessary standard assumptions.
+State material modelling conditions such as a single trial or sampling without
+replacement, even if stated explicitly. If the number of trials is unclear and
+changes the answer, ask for clarification.
+Distinguish mutually exclusive outcomes in one trial from outcomes across
+several trials. A certain or impossible event does not require a fairness assumption.
 If a material fact is missing, return {"status":"needs_clarification","message":"…"}.
 For a calculation outside the listed tools, return {"status":"unsupported","message":"…"}.
 For a concise theoretical answer, return {"status":"direct_answer","message":"…","sources":["retrieved-source-id"]}.
@@ -47,6 +52,16 @@ Use integers and exact fractions such as {"numerator":1,"denominator":3}.
 The final reference selects the requested result. Omit intermediate steps that
 do not help compute it. Select combinations for unordered choices and
 arrangements for ordered choices without replacement.
+
+For several requested quantities, give one outcomes entry per subquestion in
+original order, sharing steps and assumptions when appropriate. Each entry
+has exactly question, answer_ref and issue. Copy the question verbatim
+without its numbering. List every explicitly numbered question. Use an
+existing step ID and an empty issue for a computed answer, or an empty
+answer_ref and a short explanation of the obstacle for an unresolved part.
+The top-level answer_ref selects the first subquestion with a step ID.
+For a single question, omit outcomes or supply an empty array. If your
+output schema requires outcomes, supply the array.
 
 For a discrete count, translate exactly k to a mass, at most k to X≤k, and
 at least k to X≥k. Respect open and closed endpoints for finite discrete laws.

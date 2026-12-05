@@ -37,7 +37,7 @@ def build_fit(
     reviews = parse_reviews(review_bytes.decode("utf-8"))
     for review in reviews:
         question = expected_questions.get(review.question_id)
-        if question is None or question.language != language:
+        if question is None or question.id not in rows or question.language != language:
             raise ValueError("Review language or development question mismatch")
         packet = verified_proposal(rows[question.id], question, metadata)
         if (

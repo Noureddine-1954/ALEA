@@ -39,10 +39,13 @@ def diagnose(settings: Settings, *, auth_only: bool = False) -> dict[str, object
             "status": "backend_unavailable",
             "authentication": "failed",
             "message": str(error),
+            "diagnostic": error.diagnostic,
             "model_listing_seconds": monotonic() - started,
         }
     except (ProviderError, MathLimitError) as error:
         report.update(model_listing="unavailable", model_listing_message=str(error))
+        if isinstance(error, ProviderError):
+            report["diagnostic"] = error.diagnostic
     else:
         report.update(model_listing="listed" if model.id in models else "not_listed")
         if model.id not in models:
@@ -66,6 +69,7 @@ def diagnose(settings: Settings, *, auth_only: bool = False) -> dict[str, object
         else "smoke_mismatch",
         fixture_matches=passed,
         message=answer.message,
+        diagnostic=answer.diagnostic,
         plan_valid=bool(answer.valid_plans),
         connectivity="confirmed" if answer.status == "solved" else "unconfirmed",
         schema=(

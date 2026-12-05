@@ -72,6 +72,7 @@ class ModelSettings:
     thinking: bool = False
     request_timeout_seconds: int = _positive(90)
     rate_limit_retries: int = field(default=0, metadata={"minimum": 0, "maximum": 2})
+    stream_conversation: bool = False
     max_retry_after_seconds: int = field(
         default=15, metadata={"minimum": 0, "maximum": 30}
     )

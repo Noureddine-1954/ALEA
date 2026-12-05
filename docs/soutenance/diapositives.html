@@ -19,6 +19,8 @@ table {border-collapse:collapse;width:100%;font-size:.82rem}
 th,td {padding:.45rem .35rem;border-bottom:1px solid #9fb3c5;text-align:left}
 td:nth-child(n+2),th:nth-child(n+2) {text-align:right}
 small {display:block;margin-top:.7rem;color:#364963;font-size:.7rem}
+.example {display:grid;grid-template-columns:1fr 1fr;gap:.7rem;align-items:center}
+.example img {width:100%;max-height:10rem;object-fit:contain}
 @page {size:320mm 180mm;margin:0}
 @media print {
   :root {font-size:22pt} main {max-width:none}
@@ -32,6 +34,19 @@ small {display:block;margin-top:.7rem;color:#364963;font-size:.7rem}
   <p class="course">ENSA Khouribga · MGSI</p>
   <h1>Résoudre des exercices<br>de probabilités avec ALEA</h1>
   <p>Comprendre l’incertitude. Calculer avec rigueur.</p>
+</section>
+<section>
+  <h2>Quatre chapitres, quatre calculs</h2>
+  <div class="example">
+    <ul>
+      <li>Dénombrement · C(8,3) = 56.</li>
+      <li>Probabilité · deux faces sur six, soit 1/3.</li>
+      <li>Variance du gain discret · 8/9 dollar².</li>
+      <li>Densité normale centrée réduite · f(0) ≈ 0,3989.</li>
+    </ul>
+    <img src="figures/graph-001-pdf.png" alt="Densité normale centrée réduite échantillonnée par ALEA">
+  </div>
+  <small>Les calculs s’exécutent dans le moteur avec le profil scénarisé.</small>
 </section>
 <section>
   <h2>Équiprobabilité et gain net</h2>
@@ -58,25 +73,27 @@ small {display:block;margin-top:.7rem;color:#364963;font-size:.7rem}
   </ul>
 </section>
 <section>
-  <h2>Le classement BM25 reste en tête</h2>
+  <h2>Le budget change le compromis du rappel</h2>
   <table>
     <thead><tr><th>Méthode</th><th>Concepts</th><th>Outils associés</th></tr></thead>
     <tbody>
       <tr><td>BM25</td><td>74,59 %</td><td>52,60 %</td></tr>
+      <tr><td>Balanced BM25</td><td>71,04 %</td><td>69,54 %</td></tr>
       <tr><td>Naive Bayes</td><td>0,00 %</td><td>0,00 %</td></tr>
       <tr><td>Naive Bayes + premier candidat BM25</td><td>46,58 %</td><td>33,47 %</td></tr>
     </tbody>
   </table>
-  <small>Rappel moyen sur 122 problèmes de développement. Cinq plis groupés par famille.
+  <small>Rappel moyen sur 122 problèmes de développement à 1 600 unités.
+    Les résultats Naive Bayes utilisent cinq plis groupés par famille.
     Les outils associés viennent des métadonnées du registre.</small>
 </section>
 <section>
   <h2>Fiabilité et perte attendue</h2>
   <p class="formula">Beta(α, β) → Beta(α + s, β + f)</p>
   <ul>
-    <li>Les décisions d’observation utilisent des revues indépendantes et un seuil d’effectif.</li>
-    <li>Les strates sans données suffisantes ne produisent aucune estimation.</li>
-    <li>Le score de Brier compare les prévisions hors pli à une fréquence de référence.</li>
+    <li>La réussite observée est la moyenne des indicateurs de Bernoulli revus.</li>
+    <li>En illustration, 8 succès et 2 échecs donnent Beta(9,3) avec un a priori uniforme.</li>
+    <li>À p = 3/4, avec des pertes 0, 4 et 1, les pertes attendues sont égales à 1. La règle recommande l’abstention.</li>
   </ul>
   <small>Contrôles logiciels sur annotations synthétiques. Calibration réelle à mesurer.</small>
 </section>
@@ -84,7 +101,8 @@ small {display:block;margin-top:.7rem;color:#364963;font-size:.7rem}
   <h2>Démonstration hors ligne</h2>
   <ul>
     <li><strong>Dé équilibré.</strong> Retrouver la fraction 1/3 et vérifier la trace.</li>
-    <li><strong>Gain net.</strong> Décomposer la variance en étapes exactes.</li>
+    <li><strong>Suivi conversationnel.</strong> Enchaîner sur la variance du gain et retrouver 8/9.</li>
+    <li><strong>Terminal.</strong> Reprendre une conversation et exporter un graphique.</li>
     <li><strong>Dé biaisé.</strong> Identifier les probabilités manquantes.</li>
   </ul>
   <small>Le profil mock fournit des plans scénarisés. Les outils effectuent les calculs en direct.</small>

@@ -98,6 +98,51 @@ def test_http_plan(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "test-token" not in str(answer)
 
 
+@pytest.mark.parametrize("terminated", [True, False])
+def test_conversation_decodes_real_sse_shape_before_plan_validation(
+    terminated: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from alea.conversation import Turn
+
+    settings = replace(REMOTE, model=replace(REMOTE.model, stream_conversation=True))
+    encoded = json.dumps(PLAN)
+    packets = [
+        {"choices": [{"delta": {"content": encoded[:25]}, "finish_reason": None}]},
+        {"choices": [{"delta": {"content": encoded[25:]}, "finish_reason": None}]},
+        {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+    ]
+    lines = [
+        line
+        for packet in packets
+        for line in (f"data: {json.dumps(packet)}\n".encode(), b"\n")
+    ]
+    http = response("")
+    http.getheader.return_value = "text/event-stream; charset=utf-8"
+    http.readline.side_effect = (
+        [*lines, b"data: [DONE]\n", b"\n"]
+        if terminated
+        else [
+            *lines,
+            b"",
+        ]
+    )
+    factory = mock_connection(monkeypatch, settings, http)
+    stages: list[str] = []
+    answer = solve(LOSS, settings, history=(Turn(WIN, "1/3"),), progress=stages.append)
+    call = factory.return_value.request.call_args
+    assert call.kwargs["headers"]["Accept"] == "text/event-stream"
+    packet = json.loads(call.kwargs["body"])
+    assert packet["stream"] is True
+    context = json.loads(packet["messages"][1]["content"])
+    assert context["previous_turns"] == [{"question": WIN, "summary": "1/3"}]
+    assert stages[:3] == ["retrieval", "planning", "receiving"]
+    if terminated:
+        assert answer.status == "solved" and str(answer.result) == "2/3"
+        assert stages[-2:] == ["validation", "calculation"]
+    else:
+        assert answer.status == "backend_unavailable" and not answer.trace
+
+
 def test_corrects_truncation_and_invalid_plan(monkeypatch: pytest.MonkeyPatch) -> None:
     factory = mock_connection(
         monkeypatch,
@@ -113,6 +158,38 @@ def test_corrects_truncation_and_invalid_plan(monkeypatch: pytest.MonkeyPatch) -
     context = json.loads(json.loads(request.kwargs["body"])["messages"][1]["content"])
     assert context["correction"]["feedback"].startswith("structure:")
     assert context["correction"]["previous_response"] == '{"status":"ready","steps":[]}'
+
+
+@pytest.mark.parametrize("recoverable", [True, False])
+def test_http_400_diagnostics_do_not_echo_private_provider_error(
+    recoverable: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code = "json_validate_failed" if recoverable else "unsupported_parameter"
+    bad = response("", status=400)
+    bad.read.return_value = json.dumps(
+        {
+            "error": {
+                "type": "invalid_request_error",
+                "code": code,
+                "message": "Rejected private exercise and token secret-123",
+                "failed_generation": "Private model output",
+            }
+        }
+    ).encode()
+    factory = mock_connection(monkeypatch, REMOTE, bad, response(json.dumps(PLAN)))
+    answer = solve(LOSS, REMOTE)
+    assert answer.diagnostic is not None
+    assert answer.diagnostic["http_status"] == 400 and answer.diagnostic["code"] == code
+    assert answer.diagnostic["type"] == "invalid_request_error"
+    assert "secret-123" not in str(answer) and "Private model output" not in str(answer)
+    if recoverable:
+        assert factory.call_count == 2 and answer.status == "solved"
+        body = factory.return_value.request.call_args.kwargs["body"]
+        context = json.loads(json.loads(body)["messages"][1]["content"])
+        assert "shorter JSON" in context["correction"]["feedback"]
+    else:
+        factory.assert_called_once()
+        assert answer.status == "backend_unavailable"
 
 
 def test_exhausts_retry_budget(monkeypatch: pytest.MonkeyPatch) -> None:

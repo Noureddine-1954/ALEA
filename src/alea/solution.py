@@ -11,7 +11,7 @@ from types import UnionType
 from typing import Any, Literal, TypeAlias, cast, get_args, get_origin, get_type_hints
 
 from alea.agent import Citation
-from alea.agent.plans import has_numeric_claim
+from alea.agent.plans import decode_json, has_numeric_claim
 
 
 @dataclass(frozen=True)
@@ -432,6 +432,78 @@ class Solution:
             return result
 
         return cast(Solution, _decode(cls, json.loads(raw, object_pairs_hook=unique)))
+
+
+@dataclass(frozen=True)
+class ExercisePart:
+    question: str
+    answer_ref: str | None
+    result: MathResult | None
+    issue: str
+
+
+@dataclass(frozen=True)
+class ExerciseSolution:
+    """A multi-answer artifact alongside the unchanged Solution 1.0 projection."""
+
+    schema_version: Literal["exercise-1.0"]
+    solution: Solution
+    parts: tuple[ExercisePart, ...]
+
+    def __post_init__(self) -> None:
+        if not 1 <= len(self.parts) <= 12:
+            raise ValueError("Expected a bounded list of exercise parts")
+        steps = {
+            step.id: step.result
+            for step in self.solution.steps
+            if step.attempt == self.solution.attempts and step.checked
+        }
+        start = 0
+        for part in self.parts:
+            index = self.solution.question.find(part.question, start)
+            if not part.question or index < 0:
+                raise ValueError(
+                    "Exercise parts must quote the original question in order"
+                )
+            start = index + len(part.question)
+            if part.answer_ref is None:
+                if part.result is not None or not part.issue.strip():
+                    raise ValueError(
+                        "An unresolved part requires an issue and no result"
+                    )
+            elif (
+                part.result is None
+                or steps.get(part.answer_ref) != part.result
+                or part.issue
+            ):
+                raise ValueError("Exercise result differs from its checked step")
+        if self.solution.status == "solved" and self.status != "solved":
+            raise ValueError("Exercise status disagrees with Solution 1.0")
+        if (
+            self.solution.status == "solved"
+            and self.solution.answer_ref != self.parts[0].answer_ref
+        ):
+            raise ValueError("Solution 1.0 must project the first exercise part")
+
+    @property
+    def status(self) -> Literal["solved", "partially_solved", "unresolved"]:
+        solved = sum(part.result is not None for part in self.parts)
+        return (
+            "solved"
+            if solved == len(self.parts)
+            else "partially_solved"
+            if solved
+            else "unresolved"
+        )
+
+    def dumps(self) -> str:
+        return json.dumps(
+            asdict(self), ensure_ascii=False, sort_keys=True, allow_nan=False
+        )
+
+    @classmethod
+    def loads(cls, raw: str) -> ExerciseSolution:
+        return cast(ExerciseSolution, _decode(cls, decode_json(raw)))
 
 
 @cache

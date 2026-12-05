@@ -6,7 +6,9 @@ from decimal import Context, Decimal, localcontext
 from fractions import Fraction
 
 from alea.agent import Answer, Citation
+from alea.agent.explain import explanation
 from alea.settings import Language
+from alea.solution_adapter import exercise_from_answer
 
 
 def _fraction(value: object) -> dict[str, int]:
@@ -46,6 +48,9 @@ def render(
         else []
     )
     data = asdict(answer)
+    data.pop("outcomes")
+    if answer.diagnostic is None:
+        data.pop("diagnostic")
     data["citations"] = [asdict(source) for source in citations]
     if not trace:
         data.pop("trace")
@@ -94,8 +99,16 @@ def render(
         data["percentage"] = str(100 * value)
         approximation = f" (≈ {100 * value:.10g} %)"
     if structured:
-        data["solution"] = json.loads(answer.solution().dumps())
+        solution = answer.solution()
+        data["solution"] = json.loads(solution.dumps())
+        if exercise := exercise_from_answer(answer, solution):
+            data["exercise"] = json.loads(exercise.dumps())
+            data["exercise_status"] = exercise.status
+        if answer.outcomes or answer.answer_ref:
+            data["presentation"] = explanation(answer, language, latex=True)
         return json.dumps(data, ensure_ascii=False, default=_fraction, allow_nan=False)
+    if answer.outcomes:
+        return explanation(answer, language)
     status = {
         "solved": ("Résolu", "Solved"),
         "unsupported": ("Hors périmètre", "Unsupported"),

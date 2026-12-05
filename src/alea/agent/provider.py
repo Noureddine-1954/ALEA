@@ -1,10 +1,11 @@
 """Provider boundary and exact-question scripts for the offline demonstration."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from alea.conversation import Turn
 from alea.registry import TOOL_REGISTRY, Tool
 from alea.retrieval import RetrievalResult
 from alea.settings import Language
@@ -45,6 +46,7 @@ DEMO_QUESTIONS = {
     "normal": NORMAL,
     "joint": JOINT,
 }
+DEMO_FOLLOWUPS = {"Et la variance du gain ?": VAR, "And the variance of the gain?": VAR}
 
 
 @dataclass(frozen=True)
@@ -58,10 +60,18 @@ class Request:
     language: Language = Language.FR
     registry: Mapping[str, Tool] = field(default_factory=lambda: TOOL_REGISTRY)
     policy: str = "verified"
+    history: tuple[Turn, ...] = ()
+    progress: Callable[[str], None] | None = None
 
 
 class ProviderError(OSError):
     """A safe diagnostic from an inference adapter."""
+
+    def __init__(
+        self, message: str, *, diagnostic: dict[str, object] | None = None
+    ) -> None:
+        super().__init__(message)
+        self.diagnostic = diagnostic
 
 
 class Provider(Protocol):
@@ -94,6 +104,8 @@ class MockProvider:
         if self.responses:
             return self.responses[min(request.attempt - 1, len(self.responses) - 1)]
         question = request.question.strip()
+        if request.history and request.history[-1].question in (WIN, LOSS, MEAN, VAR):
+            question = DEMO_FOLLOWUPS.get(question, question)
         french = request.language == Language.FR
         if question in COUNTING_DEMOS:
             tool = COUNTING_DEMOS[question]
@@ -248,7 +260,7 @@ class MockProvider:
             answer_ref=steps[-1]["id"],
             assumptions=assumptions,
         )
-        if any(
+        if question == request.question.strip() and any(
             hit.concept.source_id == "RV-NET-GAIN-001" for hit in request.context.hits
         ):
             plan["grounding"] = dict(
