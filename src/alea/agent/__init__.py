@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from pathlib import Path
 from time import monotonic
 from types import UnionType
 from typing import TYPE_CHECKING, Literal, get_args, get_origin
@@ -27,6 +28,7 @@ from alea.mathematics.validation import MathLimitError
 from alea.registry import TOOL_REGISTRY, Result, Tool, ToolRegistry
 from alea.retrieval import RetrievalResult, retrieve
 from alea.retrieval.corpus import Concept
+from alea.retrieval.fit import read_ranker
 from alea.settings import Backend, Settings
 
 if TYPE_CHECKING:
@@ -113,6 +115,8 @@ class Answer:
     retrieved: tuple[Citation, ...] = ()
     stop_reason: str = ""
     model_checks: tuple[str, ...] = ()
+    ranking_method: str = "bm25"
+    ranking_fallback: str | None = None
 
     def solution(self) -> "Solution":
         from alea.solution_adapter import from_answer
@@ -331,12 +335,23 @@ def solve(
         )
         return answer
     if context is None:
+        ranker = None
+        ranking_path = settings.reasoning.ranking_fit_path
+        if ranking_path and (include_knowledge or registry):
+            try:
+                ranker = read_ranker(Path(ranking_path), settings.rag.vocabulary_path)
+            except (OSError, ValueError, RecursionError):
+                answer.ranking_fallback = "incompatible_fit"
+            else:
+                answer.ranking_method = "naive_bayes_with_bm25_head"
         context = retrieve(
             question,
             settings.rag,
             registry=registry,
             include_knowledge=include_knowledge,
             excluded_sources=excluded_sources,
+            ranker=ranker,
+            preserve_bm25_head=True,
         )
     allowed_sources = set(excluded_sources)
     context = replace(

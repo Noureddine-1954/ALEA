@@ -275,3 +275,20 @@ results. Label supplied data and observations distinctly. Separate
 continuous sampling behind an explicit option that respects the run's
 stored tool permissions. Use fixed sampling ranges and exclusive output
 filenames. [Visualization guide](visualization.md)
+
+## Stage 06.1–06.2 — probability primitives and reference evaluation
+
+- Keep probability primitives offline and separate from orchestration. Reuse
+  existing binomial and event math. Treat Beta–Bernoulli as supplementary
+  and require a common latent rate with conditional independence.
+- Select the frozen reference release explicitly. Keep answer keys in the
+  evaluator, preserve release hashes and provisional verification, and
+  score scalar results independently of the solution method. Retain the
+  solution 1.0 packet and explicit exclusions for rubric review.
+- Assign development folds by family. Reserve held-out data for integrity
+  checks and frozen offline evaluation. The implementation plan and
+  evidence requirements for ranking, reliability and loss-based decisions
+  are in [Stage 06 probabilistic reasoning](probabilistic-reasoning.md).
+- Normalize the HTTP provider's name to a plain string where it enters the
+  strict v1.0 solution codec. The provider ID value and wire protocol stay
+  compatible with existing profiles.

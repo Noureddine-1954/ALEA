@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALEA · Soutenance MGSI</title>
+<style>
+:root {font: clamp(15px, 2.2vw, 32px)/1.4 system-ui,sans-serif;color:#14243a;background:#e8eef5}
+* {box-sizing:border-box} body {margin:0} main {max-width:1400px;margin:auto}
+section {min-height: min(100vh, 56.25vw); background:#f6f8fc; padding:6% 7%; margin-bottom:1rem;
+         border-top:.32rem solid #087f8c;break-after:page;overflow-wrap:anywhere}
+section:last-child {break-after:auto}
+.cover {background:#14243a;color:white;display:flex;flex-direction:column;justify-content:center}
+.cover img {width: min(11rem,55%);background:#f6f8fc;padding:.7rem;border-radius:.35rem}
+h1,h2 {line-height:1.13;margin:.5rem 0 1rem} h1 {font-size:2.2rem} h2 {font-size:1.75rem}
+p {margin:.5rem 0 1rem} li {margin:.4rem 0} .course {color:#9ee8e5}
+.formula,.flow {padding:.65rem .9rem;border-left:.2rem solid #087f8c;background:white;font-weight:650}
+table {border-collapse:collapse;width:100%;font-size:.82rem}
+th,td {padding:.45rem .35rem;border-bottom:1px solid #9fb3c5;text-align:left}
+td:nth-child(n+2),th:nth-child(n+2) {text-align:right}
+small {display:block;margin-top:.7rem;color:#364963;font-size:.7rem}
+@page {size:320mm 180mm;margin:0}
+@media print {
+  :root {font-size:22pt} main {max-width:none}
+  section {height:180mm;margin:0;padding:15mm 21mm;print-color-adjust:exact}
+}
+</style>
+</head>
+<body><main>
+<section class="cover">
+  <img src="../../assets/logo.svg" alt="Logo ALEA">
+  <p class="course">ENSA Khouribga · MGSI</p>
+  <h1>Résoudre des exercices<br>de probabilités avec ALEA</h1>
+  <p>Comprendre l’incertitude. Calculer avec rigueur.</p>
+</section>
+<section>
+  <h2>Équiprobabilité et gain net</h2>
+  <p>Un dé équilibré donne un gain net de 1 dollar sur 5 ou 6, et une perte de 1 dollar ailleurs.</p>
+  <p class="formula">P(X = 1) = 2/6 = 1/3<br>E(X) = −1/3<br>Var(X) = 8/9 dollar²</p>
+  <p>Pour un dé biaisé, les masses des faces 5 et 6 sont nécessaires.</p>
+</section>
+<section>
+  <h2>Du plan au résultat vérifiable</h2>
+  <p class="flow">Énoncé → notes BM25 → plan typé → contrôle des domaines → calcul → trace</p>
+  <ul>
+    <li>Les fractions restent exactes. Les approximations sont signalées.</li>
+    <li>Les notes et les outils peuvent être activés séparément.</li>
+    <li>Vérifier le calcul laisse l’interprétation à examiner.</li>
+  </ul>
+</section>
+<section>
+  <h2>Protocole d’évaluation</h2>
+  <ul>
+    <li>204 problèmes primaires dans 56 familles, plus 24 variantes et défis.</li>
+    <li>Familles de développement et de test disjointes.</li>
+    <li>137 cibles numériques et 67 rubriques primaires.</li>
+    <li>Cinq bras appariés A–E. Leurs résultats d’inférence restent à mesurer.</li>
+  </ul>
+</section>
+<section>
+  <h2>Le classement BM25 reste en tête</h2>
+  <table>
+    <thead><tr><th>Méthode</th><th>Concepts</th><th>Outils associés</th></tr></thead>
+    <tbody>
+      <tr><td>BM25</td><td>74,59 %</td><td>52,60 %</td></tr>
+      <tr><td>Naive Bayes</td><td>0,00 %</td><td>0,00 %</td></tr>
+      <tr><td>Naive Bayes + premier candidat BM25</td><td>46,58 %</td><td>33,47 %</td></tr>
+    </tbody>
+  </table>
+  <small>Rappel moyen sur 122 problèmes de développement. Cinq plis groupés par famille.
+    Les outils associés viennent des métadonnées du registre.</small>
+</section>
+<section>
+  <h2>Fiabilité et perte attendue</h2>
+  <p class="formula">Beta(α, β) → Beta(α + s, β + f)</p>
+  <ul>
+    <li>Les décisions d’observation utilisent des revues indépendantes et un seuil d’effectif.</li>
+    <li>Les strates sans données suffisantes ne produisent aucune estimation.</li>
+    <li>Le score de Brier compare les prévisions hors pli à une fréquence de référence.</li>
+  </ul>
+  <small>Contrôles logiciels sur annotations synthétiques. Calibration réelle à mesurer.</small>
+</section>
+<section>
+  <h2>Démonstration hors ligne</h2>
+  <ul>
+    <li><strong>Dé équilibré.</strong> Retrouver la fraction 1/3 et vérifier la trace.</li>
+    <li><strong>Gain net.</strong> Décomposer la variance en étapes exactes.</li>
+    <li><strong>Dé biaisé.</strong> Identifier les probabilités manquantes.</li>
+  </ul>
+  <small>Le profil mock fournit des plans scénarisés. Les outils effectuent les calculs en direct.</small>
+</section>
+<section>
+  <h2>Ce qui reste à établir</h2>
+  <ul>
+    <li>Comparer les bras sur des familles gelées avec un modèle autorisé.</li>
+    <li>Faire revoir les interprétations et la qualité des clarifications.</li>
+    <li>Rapprocher le corpus provisoire des documents officiels autorisés.</li>
+  </ul>
+</section>
+</main></body></html>

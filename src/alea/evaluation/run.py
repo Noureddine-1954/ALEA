@@ -2,7 +2,6 @@
 
 import argparse
 import csv
-import hashlib
 import json
 import os
 import platform
@@ -12,13 +11,14 @@ import resource
 import statistics
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from importlib.resources import files
 from itertools import islice
 from pathlib import Path
 from time import monotonic
-from typing import Literal, Protocol
+from typing import Literal, Protocol, cast
 
 from alea.agent import solve
 from alea.agent.http_provider import ChatProvider, InferenceCall
@@ -26,12 +26,23 @@ from alea.agent.plans import PlanError, decode_json
 from alea.agent.provider import Provider, ProviderError
 from alea.agent.render import render
 from alea.config import load_settings
-from alea.evaluation.dataset import Case, check_split, load_cases
+from alea.evaluation.dataset import Case, Question, check_split, load_cases
+from alea.evaluation.paired import contrasts
+from alea.evaluation.reference import (
+    DatasetName,
+    ReferenceDataset,
+    check_reference_split,
+    load_reference,
+)
+from alea.evaluation.reference_scoring import score_reference
 from alea.evaluation.scoring import clarification_matches, compare, ratio, wilson
 from alea.mathematics.validation import MathLimitError
+from alea.reasoning.artifact import runtime_signature
+from alea.registry import TOOL_REGISTRY
 from alea.retrieval import RetrievalResult, evidence, retrieve
 from alea.retrieval.corpus import load_corpus
 from alea.settings import Backend, Settings
+from alea.solution import Solution
 
 Mode = Literal["A", "B", "C", "D", "E"]
 MODES: tuple[Mode, ...] = ("A", "B", "C", "D", "E")
@@ -75,7 +86,12 @@ class Prediction:
     status: str = "validation_failed"
     result: object = None
     message: str = ""
-    correct: bool = False
+    correct: bool | None = False
+    scoring_exclusion: str | None = None
+    reference_verification: str | None = None
+    reference_behavior: str | None = None
+    solution: object = None
+    answer_verification: str | None = None
     clarification_correct: bool | None = None
     retrieval_recall: float | None = None
     tool_correct: bool | None = None
@@ -87,19 +103,23 @@ class Prediction:
     tool_calls: int = 0
     seconds: float = 0.0
     inference_seconds: float = 0.0
+    transport_attempts: int = 0
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     served_models: tuple[str, ...] = ()
 
 
 def _direct(
-    case: Case,
+    case: Question,
     provider: Inference,
     settings: Settings,
     context: RetrievalResult | None,
     prediction: Prediction,
+    *,
+    reference: bool,
 ) -> None:
-    prompt = files("alea").joinpath("prompts", "answer.txt").read_text(encoding="utf-8")
+    filename = "reference-answer.txt" if reference else "answer.txt"
+    prompt = files("alea").joinpath("prompts", filename).read_text(encoding="utf-8")
     data: dict[str, object] = {"question": case.question, "language": case.language}
     if context:
         data["notes"] = evidence(context)
@@ -131,6 +151,8 @@ def _direct(
     ):
         return
     prediction.status, prediction.message = status, message
+    if status == "solved":
+        prediction.answer_verification = "unverified"
     prediction.result = (
         {"true": True, "false": False}.get(result, result) if result else None
     )
@@ -150,23 +172,31 @@ def _parameter_matches(actual: object, expected: object, settings: Settings) -> 
 
 
 def _planned(
-    case: Case,
+    case: Question,
     provider: Inference,
     settings: Settings,
     context: RetrievalResult,
     prediction: Prediction,
-) -> None:
+) -> dict[str, object] | None:
     if prediction.mode != "E":
         settings = replace(settings, agent=replace(settings.agent, max_retries=0))
-    answer = solve(case.question, settings, provider, context=context)
+    answer = solve(
+        case.question,
+        settings,
+        provider,
+        context=context,
+        include_knowledge=prediction.mode != "C",
+    )
     packet = json.loads(render(answer, structured=True))
     prediction.status, prediction.message = answer.status, answer.message
     prediction.result = packet["result"]
+    prediction.solution = packet["solution"]
+    prediction.answer_verification = packet["solution"]["verification"]
     prediction.attempts = answer.attempts
     prediction.valid_plans = answer.valid_plans
     prediction.execution_success = answer.status == "solved"
     prediction.tool_calls = len(answer.trace)
-    selected = next(
+    return next(
         (
             row
             for row in packet["trace"]
@@ -174,6 +204,79 @@ def _planned(
         ),
         None,
     )
+
+
+def _tokens(values: list[int | None]) -> int | None:
+    return (
+        sum(v for v in values if v is not None)
+        if values and None not in values
+        else None
+    )
+
+
+def _infer(
+    question: Question,
+    mode: Mode,
+    repetition: int,
+    settings: Settings,
+    provider: Inference,
+    *,
+    reference: bool = False,
+) -> tuple[Prediction, dict[str, object] | None]:
+    started = monotonic()
+    offset = len(provider.calls)
+    settings = replace(
+        settings,
+        app=replace(settings.app, language=question.language),
+        agent=replace(settings.agent, detailed_trace=True),
+    )
+    prediction = Prediction(
+        question.id, "", "", question.language, mode, repetition, ""
+    )
+    selected = None
+    context = None
+    if mode != "A":
+        context = retrieve(
+            question.question,
+            settings.rag,
+            tool_metadata_only=mode == "C",
+            registry={} if mode == "B" else TOOL_REGISTRY,
+        )
+        prediction.retrieved_sources = tuple(h.concept.source_id for h in context.hits)
+    if mode in ("A", "B"):
+        _direct(question, provider, settings, context, prediction, reference=reference)
+    else:
+        assert context is not None
+        selected = _planned(question, provider, settings, context, prediction)
+    calls = provider.calls[offset:]
+    prediction.seconds = monotonic() - started
+    prediction.inference_seconds = sum(call.seconds for call in calls)
+    prediction.transport_attempts = sum(call.transport_attempts for call in calls)
+    prediction.prompt_tokens = _tokens([call.prompt_tokens for call in calls])
+    prediction.completion_tokens = _tokens([call.completion_tokens for call in calls])
+    prediction.served_models = tuple(
+        sorted({c.served_model for c in calls if c.served_model})
+    )
+    return prediction, selected
+
+
+def predict(
+    case: Case, mode: Mode, repetition: int, settings: Settings, provider: Inference
+) -> Prediction:
+    prediction, selected = _infer(
+        Question(case.id, case.language, case.question),
+        mode,
+        repetition,
+        settings,
+        provider,
+    )
+    prediction.family = case.family
+    prediction.chapter = case.chapter
+    prediction.expected_status = case.status
+    if case.sources and mode != "A":
+        prediction.retrieval_recall = len(
+            set(case.sources) & set(prediction.retrieved_sources)
+        ) / len(case.sources)
     if case.target_tool:
         prediction.tool_correct = (
             selected is not None and selected["tool"] == case.target_tool
@@ -192,42 +295,6 @@ def _planned(
                     for k, v in case.arguments.items()
                 )
             )
-
-
-def _tokens(values: list[int | None]) -> int | None:
-    return (
-        sum(v for v in values if v is not None)
-        if values and None not in values
-        else None
-    )
-
-
-def predict(
-    case: Case, mode: Mode, repetition: int, settings: Settings, provider: Inference
-) -> Prediction:
-    started = monotonic()
-    offset = len(provider.calls)
-    settings = replace(
-        settings,
-        app=replace(settings.app, language=case.language),
-        agent=replace(settings.agent, detailed_trace=True),
-    )
-    prediction = Prediction(
-        case.id, case.family, case.chapter, case.language, mode, repetition, case.status
-    )
-    context = None
-    if mode != "A":
-        context = retrieve(case.question, settings.rag, tool_metadata_only=mode == "C")
-        prediction.retrieved_sources = tuple(h.concept.source_id for h in context.hits)
-        if case.sources:
-            prediction.retrieval_recall = len(
-                set(case.sources) & set(prediction.retrieved_sources)
-            ) / len(case.sources)
-    if mode in ("A", "B"):
-        _direct(case, provider, settings, context, prediction)
-    else:
-        assert context is not None
-        _planned(case, provider, settings, context, prediction)
     if case.status == "solved" and prediction.status == "solved":
         prediction.correct = compare(
             prediction.result, case.expected, case.approximate, settings.math
@@ -239,14 +306,6 @@ def predict(
         prediction.correct = bool(prediction.clarification_correct)
     else:
         prediction.correct = case.status == prediction.status
-    calls = provider.calls[offset:]
-    prediction.seconds = monotonic() - started
-    prediction.inference_seconds = sum(call.seconds for call in calls)
-    prediction.prompt_tokens = _tokens([call.prompt_tokens for call in calls])
-    prediction.completion_tokens = _tokens([call.completion_tokens for call in calls])
-    prediction.served_models = tuple(
-        sorted({c.served_model for c in calls if c.served_model})
-    )
     return prediction
 
 
@@ -256,14 +315,36 @@ def _average(values: list[float | bool | None]) -> float | None:
 
 
 def metrics(rows: list[Prediction]) -> dict[str, object]:
-    scoped = [r for r in rows if r.expected_status == "solved"]
+    well_posed = [r for r in rows if r.expected_status == "solved"]
+    scoped = [r for r in well_posed if r.correct is not None]
     answered = [r for r in scoped if r.status == "solved"]
-    correct = sum(r.correct for r in answered)
+    correct = sum(r.correct is True for r in answered)
     n = len(scoped)
+    pending = sum(r.scoring_exclusion == "result_requires_review" for r in well_posed)
+    expected_numeric = n + pending
     times = sorted(r.inference_seconds for r in rows if r.attempts)
     return {
         "questions": len(rows),
         "in_scope": n,
+        "well_posed_trials": len(well_posed),
+        "automatically_scored_trials": sum(r.correct is not None for r in rows),
+        "exclusions": dict(
+            sorted(
+                Counter(
+                    r.scoring_exclusion for r in rows if r.scoring_exclusion is not None
+                ).items()
+            )
+        ),
+        "completion_coverage_all_well_posed": ratio(
+            sum(r.status == "solved" for r in well_posed), len(well_posed)
+        ),
+        "scoring_targets": expected_numeric,
+        "overall_correctness_bounds": (
+            ratio(correct, expected_numeric),
+            ratio(correct + pending, expected_numeric),
+        ),
+        "scored_correct_answers": correct,
+        "scored_incorrect_answers": len(answered) - correct,
         "overall_correctness": ratio(correct, n),
         "selective_accuracy": ratio(correct, len(answered)),
         "coverage": ratio(len(answered), n),
@@ -291,6 +372,7 @@ def metrics(rows: list[Prediction]) -> dict[str, object]:
         "p95_inference_seconds": times[(95 * len(times) + 99) // 100 - 1]
         if times
         else None,
+        "transport_attempts": sum(r.transport_attempts for r in rows),
         "prompt_tokens": _tokens([r.prompt_tokens for r in rows if r.attempts]),
         "completion_tokens": _tokens([r.completion_tokens for r in rows if r.attempts]),
         "wilson95_correctness": wilson(correct, n)
@@ -309,15 +391,6 @@ def _git(*args: str) -> str | None:
     return process.stdout.strip()
 
 
-def _fingerprint(paths: list[Path], base: Path) -> str:
-    digest = hashlib.sha256()
-    for path in sorted(paths):
-        for value in (path.relative_to(base).as_posix().encode(), path.read_bytes()):
-            digest.update(len(value).to_bytes(8, "big"))
-            digest.update(value)
-    return digest.hexdigest()
-
-
 def manifest(
     settings: Settings,
     split: str,
@@ -325,37 +398,16 @@ def manifest(
     knowledge: str,
     modes: tuple[Mode, ...],
 ) -> dict[str, object]:
-    root = Path(__file__).resolve().parents[1]
     tree = _git("status", "--porcelain")
-    config = asdict(settings.model)
-    for key in ("base_url", "api_key_env", "artifact", "prompt_path"):
-        config.pop(key)
-    prompt = (
-        Path(settings.model.prompt_path)
-        if settings.model.prompt_path
-        else root / "prompts" / "plan.txt"
-    )
     return {
         "git_commit": _git("rev-parse", "HEAD") or os.environ.get("ALEA_RUN_COMMIT"),
         "git_dirty": bool(tree) if tree is not None else None,
-        "code_sha256": _fingerprint([*root.rglob("*.py"), *root.rglob("*.txt")], root),
+        **runtime_signature(settings, knowledge=knowledge),
         "dataset_sha256": fingerprint,
-        "knowledge_sha256": knowledge,
-        "vocabulary_sha256": hashlib.sha256(
-            settings.rag.vocabulary_path.read_bytes()
-        ).hexdigest(),
-        "plan_prompt_sha256": hashlib.sha256(prompt.read_bytes()).hexdigest(),
         "split": split,
         "modes": modes,
         "evaluation_seed": settings.evaluation.seed,
         "repetitions": settings.evaluation.repetitions,
-        "model": config,
-        "endpoint_sha256": hashlib.sha256(settings.model.base_url.encode()).hexdigest(),
-        "agent": asdict(settings.agent),
-        "math": asdict(settings.math),
-        "retrieval": {
-            k: v for k, v in asdict(settings.rag).items() if not isinstance(v, Path)
-        },
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "python": sys.version,
         "platform": platform.platform(),
@@ -372,8 +424,12 @@ def _write_reports(
         for mode in MODES
         if any(r.mode == mode for r in rows)
     }
+    seed = metadata["evaluation_seed"]
+    assert type(seed) is int
+    paired = contrasts(rows, seed=seed)
     document = {
         "manifest": metadata,
+        "paired_family_contrasts": paired,
         "metrics": grouped,
         "predictions": [asdict(r) for r in rows],
     }
@@ -392,7 +448,7 @@ def _write_reports(
         "",
         f"Split **{metadata['split']}**",
         "",
-        "| Mode | In-scope trials | Correctness | Selective accuracy | Coverage |",
+        "| Mode | Scored in-scope | Correctness | Selective accuracy | Coverage |",
         "| --- | ---: | ---: | ---: | ---: |",
     ]
     for mode, result in grouped.items():
@@ -402,10 +458,29 @@ def _write_reports(
         )
     lines += [
         "",
-        "Correctness and coverage use the well-posed questions as denominator.",
+        "Core accuracy metrics use automatically scored well-posed trials.",
+        "See results.json for exclusions and completion across all well-posed trials.",
         "See results.json for clarification, abstention, and diagnostic metrics.",
         "Wilson intervals are descriptive and only reported for one trial per family.",
     ]
+    if paired:
+        lines.extend(
+            [
+                "",
+                "## Paired family contrasts",
+                "",
+                "Positive changes favor the treatment. Intervals resample families.",
+                "",
+                "| Treatment vs reference | Pairs | Families | Mean change |",
+                "| --- | ---: | ---: | ---: |",
+            ]
+        )
+        for pair in paired:
+            lines.append(
+                f"| {pair['treatment']} vs {pair['reference']} | "
+                f"{pair['paired_trials']} "
+                f"| {pair['families']} | {pair['family_macro_delta']} |"
+            )
     (output / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     pending = output / "results.json.tmp"
     pending.write_text(
@@ -423,6 +498,17 @@ def audit(settings: Settings, split: str) -> tuple[str, str, list[Case]]:
         settings.evaluation.dataset_dir / "benchmark-test.jsonl"
     )
     check_split(development, heldout)
+    fingerprint = _audit_context(settings, [*development, *heldout], heldout)
+    if split == "dev":
+        return fingerprint, dev_hash, development
+    return fingerprint, test_hash, heldout
+
+
+def _audit_context(
+    settings: Settings,
+    questions: list[Case] | list[Question],
+    heldout: list[Case] | list[Question],
+) -> str:
     fingerprint, concepts = load_corpus(settings.rag.course_path)
     known = {concept.source_id for concept in concepts}
     prompt_root = files("alea").joinpath("prompts")
@@ -440,23 +526,50 @@ def audit(settings: Settings, split: str) -> tuple[str, str, list[Case]]:
     material = [normalize(concept.excerpt) for concept in concepts]
     material.extend(normalize(prompt) for prompt in prompts)
     heldout_questions = {normalize(case.question) for case in heldout}
-    for filename in ("exercises-dev.jsonl", "retrieval-dev.jsonl"):
+    for filename in (
+        "exercises-dev.jsonl",
+        "retrieval-dev.jsonl",
+        "benchmark-dev.jsonl",
+    ):
+        if not heldout_questions:
+            break
         fixture = settings.evaluation.dataset_dir / filename
-        if fixture.is_file() and any(
-            normalize(json.loads(line)["question"]) in heldout_questions
-            for line in fixture.read_text(encoding="utf-8").splitlines()
+        if (
+            heldout_questions
+            and fixture.is_file()
+            and any(
+                normalize(json.loads(line)["question"]) in heldout_questions
+                for line in fixture.read_text(encoding="utf-8").splitlines()
+            )
         ):
             raise ValueError("Held-out question overlaps a development fixture")
-    for case in [*development, *heldout]:
-        if set(case.sources) - known:
+    for case in questions:
+        if isinstance(case, Case) and set(case.sources) - known:
             raise ValueError(f"Unresolved source annotations in {case.id}")
         if any(normalize(case.question) in document for document in material):
             raise ValueError(
                 f"Benchmark question is present in model context: {case.id}"
             )
+    return fingerprint
+
+
+def audit_reference(settings: Settings, split: str) -> tuple[str, ReferenceDataset]:
+    """Audit the requested reference split offline, with cross-split checks for test."""
+    if split not in {"dev", "test"}:
+        raise ValueError("Expected split dev or test")
+    directory = settings.evaluation.dataset_dir / "reference-v1"
+    paths = [settings.rag.course_path, settings.rag.vocabulary_path]
+    if settings.model.prompt_path:
+        paths.append(Path(settings.model.prompt_path))
+    if any(path.resolve().is_relative_to(directory.resolve()) for path in paths):
+        raise ValueError("Reference dataset files cannot serve as inference context")
+    development = load_reference(directory, "development")
     if split == "dev":
-        return fingerprint, dev_hash, development
-    return fingerprint, test_hash, heldout
+        return _audit_context(settings, development.questions, []), development
+    heldout = load_reference(directory, "held-out")
+    check_reference_split(development, heldout)
+    knowledge = _audit_context(settings, heldout.questions, heldout.questions)
+    return knowledge, heldout
 
 
 def run(
@@ -466,11 +579,21 @@ def run(
     output: Path,
     *,
     resume: bool = False,
+    dataset: DatasetName = "legacy",
 ) -> None:
     if settings.model.backend == Backend.MOCK:
         raise ValueError("Select a real provider for a measured benchmark")
-    knowledge, fingerprint, selected = audit(settings, split)
+    reference = None
+    selected: list[Case] | list[Question]
+    if dataset == "reference-v1":
+        knowledge, reference = audit_reference(settings, split)
+        fingerprint, selected = reference.fingerprint, reference.questions
+    elif dataset == "legacy":
+        knowledge, fingerprint, selected = audit(settings, split)
+    else:
+        raise ValueError("Unknown evaluation dataset")
     metadata = manifest(settings, split, fingerprint, knowledge, modes)
+    metadata["dataset"] = reference.provenance if reference else {"name": "legacy"}
     manifest_path = output / "manifest.json"
     checkpoint_path = output / "predictions.partial.jsonl"
     rows: list[Prediction] = []
@@ -497,7 +620,7 @@ def run(
     providers = {
         mode: ChatProvider(settings, include_notes=mode != "C") for mode in modes
     }
-    jobs: list[tuple[Case, Mode, int]] = []
+    jobs: list[tuple[Case | Question, Mode, int]] = []
     rng = random.Random(settings.evaluation.seed)
     for repetition in range(settings.evaluation.repetitions):
         cases = selected.copy()
@@ -513,7 +636,26 @@ def run(
         raise ValueError("Checkpoint rows do not match the planned run")
     with checkpoint_path.open("a", encoding="utf-8") as checkpoint:
         for case, mode, repetition in islice(jobs, len(rows), None):
-            row = predict(case, mode, repetition, settings, providers[mode])
+            if isinstance(case, Case):
+                row = predict(case, mode, repetition, settings, providers[mode])
+            else:
+                assert reference is not None
+                row, _ = _infer(
+                    case, mode, repetition, settings, providers[mode], reference=True
+                )
+                key = reference.keys[case.id]
+                row.family, row.chapter = key.family, key.chapter
+                row.expected_status = key.status
+                row.reference_verification = key.verification_method
+                row.reference_behavior = key.behavior
+                solution = (
+                    Solution.loads(json.dumps(row.solution))
+                    if row.solution is not None and key.exclusion is None
+                    else None
+                )
+                row.correct, row.scoring_exclusion = score_reference(
+                    row.status, solution.result if solution else row.result, key
+                )
             if not rows and row.status == "backend_unavailable":
                 raise ValueError(
                     f"Provider unavailable on the first case. {row.message}"
@@ -537,6 +679,9 @@ def main() -> int:
     parser.add_argument("--config", type=Path)
     parser.add_argument("--profile")
     parser.add_argument("--split", choices=("dev", "test"), default="dev")
+    parser.add_argument(
+        "--dataset", choices=("legacy", "reference-v1"), default="legacy"
+    )
     parser.add_argument("--mode", choices=MODES, action="append")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", action="store_true")
@@ -552,12 +697,31 @@ def main() -> int:
             args.config, profile=args.profile, overrides=dict(args.set)
         )
         if args.audit:
-            knowledge, fingerprint, cases = audit(settings, args.split)
+            if args.dataset == "reference-v1":
+                knowledge, reference = audit_reference(settings, args.split)
+                count, fingerprint = len(reference.questions), reference.fingerprint
+                provenance = reference.provenance
+                exclusions = Counter(
+                    key.exclusion
+                    for key in reference.keys.values()
+                    if key.exclusion is not None
+                )
+            else:
+                knowledge, fingerprint, cases = audit(settings, args.split)
+                count, provenance, exclusions = (
+                    len(cases),
+                    {"name": "legacy"},
+                    Counter(),
+                )
+
             print(
                 json.dumps(
                     {
                         "split": args.split,
-                        "questions": len(cases),
+                        "questions": count,
+                        "dataset": provenance,
+                        "automatic_targets": count - sum(exclusions.values()),
+                        "exclusions": exclusions,
                         "dataset_sha256": fingerprint,
                         "knowledge_sha256": knowledge,
                         "inference": False,
@@ -577,6 +741,7 @@ def main() -> int:
             tuple(dict.fromkeys(args.mode or MODES)),
             output,
             resume=args.resume,
+            dataset=cast(DatasetName, args.dataset),
         )
     except KeyboardInterrupt:
         return 130

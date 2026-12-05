@@ -379,3 +379,11 @@ extra installed. Strict mypy checked 62 files. Flake8, Ruff,
 exported to PNG and SVG, and duplicate exports matched byte for byte
 within the locked environment. The mock normal demo produced a finite
 window with approximate omitted mass of 0.000063342.
+
+## Stage 06.1–06.2 — offline reasoning foundations and reference evaluator
+
+Implemented exact probability utilities, stable log normalization,
+reference-v1 runner integration, scalar scoring with explicit exclusions,
+and development-only grouped folds. Both release splits were audited
+offline. Stage 06.3–06.6 remain planned. See
+[Stage 06 probabilistic reasoning](probabilistic-reasoning.md).

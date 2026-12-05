@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALEA · Atelier de probabilités</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="shell masthead"><strong>ALEA</strong><span>ENSA Khouribga · MGSI</span></div></header>
+<main class="shell">
+  <div class="intro">
+    <h1 id="title">Atelier de probabilités</h1>
+    <p id="subtitle">Comprendre l’incertitude. Calculer avec rigueur.</p>
+  </div>
+  <div class="workspace">
+    <form id="exercise" class="panel">
+      <div class="form-head">
+        <label for="question" id="question-label">Énoncé</label>
+        <select id="language" aria-label="Langue / Language">
+          <option value="fr">Français</option><option value="en">English</option>
+        </select>
+      </div>
+      <textarea id="question" rows="9" required placeholder="Saisissez un exercice de probabilités…"></textarea>
+      <div id="demo-row" hidden><label for="demo" id="demo-label">Exemples</label>
+      <select id="demo"><option value="">Choisir un exemple</option></select></div>
+      <fieldset>
+        <legend id="resources-label">Ressources</legend>
+        <label><input type="checkbox" id="knowledge" checked> <span id="knowledge-label">Notes de cours</span></label>
+        <label><input type="checkbox" id="tools" checked> <span id="tools-label">Outils mathématiques</span></label>
+        <label><input type="checkbox" id="graphs"> <span id="graphs-label">Graphiques</span></label>
+      </fieldset>
+      <button id="submit" type="submit" disabled>Résoudre</button>
+      <p id="profile" class="meta"></p>
+    </form>
+    <section class="panel" aria-labelledby="result-label">
+      <div class="form-head"><h2 id="result-label">Solution</h2>
+      <button id="save" type="button" class="secondary" disabled>Exporter JSON</button></div>
+      <p id="status" role="status">Saisissez un énoncé pour commencer.</p>
+      <pre id="result" hidden></pre>
+      <div id="visuals"></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

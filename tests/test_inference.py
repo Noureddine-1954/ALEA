@@ -242,3 +242,33 @@ def test_json_object_mode_and_response_limit(monkeypatch: pytest.MonkeyPatch) ->
     mock_connection(monkeypatch, limited, response(json.dumps(PLAN)))
     answer = solve(LOSS, limited)
     assert answer.status == "resource_limit" and not answer.trace
+
+
+def test_retry_after_respects_explicit_rate_limit_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = replace(REMOTE, model=replace(REMOTE.model, rate_limit_retries=1))
+    rejected = response("unavailable", status=429)
+    rejected.getheader.return_value = "1"
+    waits: list[int] = []
+    monkeypatch.setattr("alea.agent.http_provider.sleep", waits.append)
+    factory = mock_connection(
+        monkeypatch, settings, rejected, response(json.dumps(PLAN))
+    )
+    answer = solve(LOSS, settings)
+    assert answer.status == "solved"
+    assert factory.call_count == 2 and waits == [1]
+    assert answer.attempts == 1
+
+
+def test_rate_limit_without_eligible_retry_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = replace(REMOTE, model=replace(REMOTE.model, rate_limit_retries=1))
+    rejected = response("secret", status=429)
+    rejected.getheader.return_value = "999"
+    factory = mock_connection(monkeypatch, settings, rejected)
+    answer = solve(LOSS, settings)
+    assert answer.status == "backend_unavailable"
+    assert "429" in answer.message and "secret" not in answer.message
+    factory.assert_called_once()

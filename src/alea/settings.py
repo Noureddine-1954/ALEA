@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from fractions import Fraction
 from pathlib import Path
 
 
@@ -70,6 +71,10 @@ class ModelSettings:
     billable: bool = True
     thinking: bool = False
     request_timeout_seconds: int = _positive(90)
+    rate_limit_retries: int = field(default=0, metadata={"minimum": 0, "maximum": 2})
+    max_retry_after_seconds: int = field(
+        default=15, metadata={"minimum": 0, "maximum": 30}
+    )
     threads: int = _positive(4)
     gpu_layers: int = 0
 
@@ -156,6 +161,26 @@ class ThemeSettings:
 
 
 @dataclass(frozen=True)
+class ReasoningSettings:
+    observe: bool = False
+    fit_path: str = ""
+    ranking_fit_path: str = ""
+    correct_loss: str = "0"
+    incorrect_loss: str = "4"
+    abstain_loss: str = "1"
+
+    def __post_init__(self) -> None:
+        try:
+            correct, incorrect, abstain = map(
+                Fraction, (self.correct_loss, self.incorrect_loss, self.abstain_loss)
+            )
+        except (ValueError, ZeroDivisionError) as error:
+            raise ValueError("Reasoning losses must be rational numbers") from error
+        if correct < 0 or incorrect < correct or abstain < 0:
+            raise ValueError("Invalid reasoning loss ordering or sign")
+
+
+@dataclass(frozen=True)
 class Settings:
     profile: str = "mock"
     app: AppSettings = AppSettings()
@@ -166,3 +191,4 @@ class Settings:
     evaluation: EvaluationSettings = EvaluationSettings()
     remote: RemoteSettings = RemoteSettings()
     theme: ThemeSettings = ThemeSettings()
+    reasoning: ReasoningSettings = ReasoningSettings()

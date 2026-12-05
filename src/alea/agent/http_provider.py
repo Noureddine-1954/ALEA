@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
-from time import monotonic
+from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 from alea.agent.plans import PlanError, decode_json
@@ -19,12 +19,26 @@ from alea.settings import Backend, Settings, StructuredOutput
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
+class RateLimited(ProviderError):
+    def __init__(self, retry_after: str | None) -> None:
+        super().__init__("Inference request failed (HTTP 429)")
+        self.delay = (
+            int(retry_after)
+            if isinstance(retry_after, str)
+            and len(retry_after) <= 4
+            and retry_after.isascii()
+            and retry_after.isdecimal()
+            else None
+        )
+
+
 @dataclass(frozen=True)
 class InferenceCall:
     seconds: float
     prompt_tokens: int | None
     completion_tokens: int | None
     served_model: str | None
+    transport_attempts: int = 1
 
 
 @dataclass(frozen=True)
@@ -35,7 +49,7 @@ class ChatProvider:
 
     @property
     def name(self) -> str:
-        return self.settings.model.backend
+        return self.settings.model.backend.value
 
     def generate(self, request: Request) -> str:
         model = self.settings.model
@@ -137,11 +151,29 @@ class ChatProvider:
         if remaining_seconds is not None:
             timeout = min(timeout, remaining_seconds)
         started = monotonic()
+        deadline = started + timeout
+        attempts = 0
         envelope: dict[str, object] = {}
         try:
-            envelope = self._decode(
-                self._request("POST", "/chat/completions", timeout, body)
-            )
+            while True:
+                attempts += 1
+                try:
+                    envelope = self._decode(
+                        self._request(
+                            "POST", "/chat/completions", deadline - monotonic(), body
+                        )
+                    )
+                    break
+                except RateLimited as error:
+                    wait = error.delay
+                    if (
+                        attempts > model.rate_limit_retries
+                        or wait is None
+                        or wait > model.max_retry_after_seconds
+                        or wait >= deadline - monotonic()
+                    ):
+                        raise
+                    sleep(wait)
             return self._content(envelope)
         finally:
             usage = envelope.get("usage")
@@ -157,6 +189,7 @@ class ChatProvider:
                     prompt if type(prompt) is int and prompt >= 0 else None,
                     completion if type(completion) is int and completion >= 0 else None,
                     served if isinstance(served, str) else None,
+                    attempts,
                 )
             )
 
@@ -186,6 +219,8 @@ class ChatProvider:
         self, method: str, resource: str, timeout: float, body: bytes | None = None
     ) -> bytes:
         model = self.settings.model
+        if timeout <= 0:
+            raise ProviderError("Inference request timed out")
         try:
             url = urlsplit(model.base_url)
             host, port = url.hostname, url.port
@@ -232,6 +267,8 @@ class ChatProvider:
             )
             with connection.getresponse() as response:
                 status = response.status
+                if status == 429:
+                    raise RateLimited(response.getheader("Retry-After"))
                 if status in (401, 403):
                     raise ProviderError(
                         f"Inference authentication failed (HTTP {status})"

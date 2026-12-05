@@ -300,10 +300,14 @@ def test_reference_data_is_isolated_from_runtime_evidence() -> None:
         *agent.rglob("*.py"),
     ]
     evidence = [_normalize(path.read_text()) for path in files]
-    package_sources = (ROOT / "src/alea").rglob("*.py")
+    package = ROOT / "src/alea"
+    package_sources = package.rglob("*.py")
     for path in package_sources:
+        if path.is_relative_to(package / "evaluation"):
+            continue
         source = path.read_text()
         assert "reference-v1" not in source
+        assert "alea.evaluation" not in source
         assert "keys-held-out.jsonl" not in source
         assert "keys-development.jsonl" not in source
     older_questions = [

@@ -120,3 +120,27 @@ inférence réelle sur un petit modèle, suivie d’une comparaison sur des
 familles gelées, est nécessaire pour conclure sur la fiabilité. Vérifier
 ensuite les erreurs de modélisation, la latence, les corrections et la
 robustesse de la démonstration hors ligne.
+
+## Supports actuels
+
+- [Rapport académique](rapport.md)
+- [Diapositives autonomes](diapositives.html)
+- [État des vérifications](../FINAL_STATUS.md)
+
+Ouvrir les diapositives dans un navigateur depuis le dossier du dépôt.
+Le document peut être présenté hors ligne ou imprimé en PDF en format
+paysage. Le diagnostic de rappel présenté dans ces supports est distinct
+des mesures historiques de Phase B mentionnées ci-dessus.
+
+Pour la répétition scénarisée, exécuter les trois commandes séparément.
+Le dé biaisé retourne le code de sortie 2 pour une clarification.
+
+```sh
+uv run --locked --offline alea solve --profile mock --demo win --format json
+uv run --locked --offline alea solve --profile mock --demo variance --format json
+uv run --locked --offline alea solve --profile mock --demo biased --format json
+```
+
+Les valeurs exactes attendues et observées lors de la répétition sont
+respectivement 1/3 et 8/9. La troisième réponse demande les probabilités
+manquantes.

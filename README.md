@@ -455,3 +455,25 @@ and `theme`.
 
 The [decision log](docs/decisions.md) records the course format and remaining
 milestones.
+
+### Local graphical interface
+
+```sh
+uv run --locked --offline python -m alea.web --profile mock
+```
+
+Open `http://127.0.0.1:8765` in your browser. The interface uses the same
+checked solver and configuration profiles as the CLI. Select French or
+English, choose the course and tool resources independently, and export
+the canonical solution JSON. The mock profile offers scripted examples
+for offline use. Choose an already authorized profile at launch for
+actual inference. The graph option uses the existing `visualization`
+extra when installed. The server binds to IPv4 loopback and accepts
+solve requests only from its own origin.
+
+HTTP rate-limit retries are opt-in with
+`--set model.rate_limit_retries 1`. ALEA retries an HTTP 429 only when
+the server supplies a numeric `Retry-After` delay within both
+`model.max_retry_after_seconds` and the remaining request budget.
+The default performs one transport attempt. The evaluator records
+transport attempts separately from plan corrections.

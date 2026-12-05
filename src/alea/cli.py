@@ -4,7 +4,8 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from fractions import Fraction
 from pathlib import Path
 
 from alea.agent import solve
@@ -12,6 +13,8 @@ from alea.agent.provider import DEMO_QUESTIONS
 from alea.agent.render import render
 from alea.config import ConfigError, load_settings
 from alea.diagnostics import diagnose
+from alea.reasoning.artifact import read_fit
+from alea.reasoning.reliability import LossPolicy, observe
 from alea.registry import TOOL_REGISTRY
 from alea.retrieval import coverage, retrieve
 from alea.retrieval.corpus import load_corpus
@@ -81,6 +84,47 @@ def _solve(
     output = render(
         answer, structured=structured, language=settings.app.language, trace=trace
     )
+    if settings.reasoning.observe:
+        reasoning = settings.reasoning
+        losses = LossPolicy(
+            Fraction(reasoning.correct_loss),
+            Fraction(reasoning.incorrect_loss),
+            Fraction(reasoning.abstain_loss),
+        )
+        record = observe(answer, policy=losses)
+        if reasoning.fit_path and answer.status == "solved":
+            try:
+                if (
+                    no_rag
+                    or no_tools
+                    or excluded_tools
+                    or excluded_sources
+                    or reasoning.ranking_fit_path
+                    or policy != "verified"
+                ):
+                    raise ValueError("Fit requires full-resource verified policy")
+                fit = read_fit(
+                    Path(reasoning.fit_path), settings, knowledge=answer.fingerprint
+                )
+                record = observe(answer, fit, policy=losses)
+            except (OSError, ValueError, RecursionError):
+                record = replace(record, fallback="incompatible_fit")
+        if structured:
+            payload = json.loads(output)
+            payload["reasoning"] = json.loads(record.dumps())
+            output = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+        elif record.estimate is None:
+            output += (
+                "\nEstimation de fiabilité indisponible."
+                if settings.app.language == Language.FR
+                else "\nReliability estimate unavailable."
+            )
+        elif settings.app.language == Language.FR:
+            output += (
+                f"\nEstimation de fiabilité observée · {record.estimate.posterior.mean}"
+            )
+        else:
+            output += f"\nEstimated reliability · {record.estimate.posterior.mean}"
     artifacts = None
     if graph_directory is not None:
         artifacts = _graphs(

@@ -12,6 +12,15 @@ from alea.settings import Language, MathSettings
 
 
 @dataclass(frozen=True)
+class Question:
+    """Inference input with no evaluation labels."""
+
+    id: str
+    language: Language
+    question: str
+
+
+@dataclass(frozen=True)
 class Case:
     id: str
     family: str

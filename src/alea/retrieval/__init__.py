@@ -11,6 +11,7 @@ from inspect import formatannotation
 
 from alea.registry import TOOL_REGISTRY, Tool
 from alea.retrieval.corpus import Concept, load_corpus
+from alea.retrieval.probabilistic import ConceptRanker
 from alea.retrieval.vocabulary import Vocabulary
 from alea.settings import RetrievalSettings
 
@@ -116,6 +117,8 @@ def retrieve(
     registry: Mapping[str, Tool] = TOOL_REGISTRY,
     include_knowledge: bool = True,
     excluded_sources: tuple[str, ...] = (),
+    ranker: ConceptRanker | None = None,
+    preserve_bm25_head: bool = False,
 ) -> RetrievalResult:
     """Rank an up-to-date corpus and pack complete records into a bounded context."""
     if include_knowledge and not tool_metadata_only:
@@ -170,6 +173,23 @@ def retrieve(
                 score *= 1 + settings.verified_boost
             ranked.append(Hit(concept, score))
     ranked.sort(key=lambda hit: (-hit.score, hit.concept.source_id))
+
+    relevance = ranker.scores(question) if ranker is not None and terms else {}
+    if relevance:
+        baseline_head = ranked[:1] if preserve_bm25_head else []
+        by_id = {concept.source_id: concept for concept in concepts}
+        ranked = [
+            Hit(by_id[label], score)
+            for label, score in sorted(
+                relevance.items(), key=lambda pair: (-pair[1], pair[0])
+            )
+            if label in by_id
+        ] + [hit for hit in ranked if hit.concept.source_id not in relevance]
+        if baseline_head:
+            first = baseline_head[0].concept.source_id
+            ranked = baseline_head + [
+                hit for hit in ranked if hit.concept.source_id != first
+            ]
 
     hits: list[Hit] = []
     candidates: dict[str, Candidate] = {}
@@ -233,6 +253,33 @@ def retrieve(
         if score > 0:
             tool_rows.append((score, tool))
     tool_rows.sort(key=lambda row: (-row[0], row[1].id))
+    if relevance:
+        baseline_tool_head = tool_rows[:1] if preserve_bm25_head else []
+        # Maximum linked concept relevance is a ranking proxy, not a tool posterior.
+        fallback = dict((tool.id, score) for score, tool in tool_rows)
+        tool_rows = sorted(
+            (
+                (
+                    max(
+                        (
+                            relevance[source]
+                            for source in tool.source_ids
+                            if source in relevance and source not in excluded_sources
+                        ),
+                        default=-1.0,
+                    ),
+                    tool,
+                )
+                for tool in registry.values()
+            ),
+            key=lambda row: (-row[0], -fallback.get(row[1].id, 0.0), row[1].id),
+        )
+        tool_rows = [row for row in tool_rows if row[0] >= 0 or row[1].id in fallback]
+        if baseline_tool_head:
+            first_tool = baseline_tool_head[0][1].id
+            tool_rows = baseline_tool_head + [
+                row for row in tool_rows if row[1].id != first_tool
+            ]
     tool_context_limited = False
     for _, tool in tool_rows[: settings.max_candidate_tools]:
         candidate = Candidate.from_tool(tool, tuple(h.concept.source_id for h in hits))
