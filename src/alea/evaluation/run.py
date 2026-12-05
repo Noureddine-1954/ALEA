@@ -28,6 +28,7 @@ from alea.agent.render import render
 from alea.config import load_settings
 from alea.evaluation.dataset import Case, Question, check_split, load_cases
 from alea.evaluation.paired import contrasts
+from alea.evaluation.pilot import linked_tools, select_pilot
 from alea.evaluation.reference import (
     DatasetName,
     ReferenceDataset,
@@ -44,8 +45,9 @@ from alea.retrieval.corpus import load_corpus
 from alea.settings import Backend, Settings
 from alea.solution import Solution
 
-Mode = Literal["A", "B", "C", "D", "E"]
+Mode = Literal["A", "B", "C", "D", "E", "D-balanced"]
 MODES: tuple[Mode, ...] = ("A", "B", "C", "D", "E")
+AVAILABLE_MODES: tuple[Mode, ...] = (*MODES, "D-balanced")
 BASELINE_SCHEMA: dict[str, object] = {
     "type": "object",
     "properties": {
@@ -107,6 +109,15 @@ class Prediction:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     served_models: tuple[str, ...] = ()
+    retry_wait_seconds: float = 0.0
+    operational_failure: str | None = None
+    candidate_tools: tuple[str, ...] = ()
+    context_units: int = 0
+    tool_proxy_recall: float | None = None
+    missing_concepts: tuple[str, ...] = ()
+    missing_linked_tools: tuple[str, ...] = ()
+    correction_reasons: tuple[str, ...] = ()
+    failed_tool_calls: int = 0
 
 
 def _direct(
@@ -194,8 +205,13 @@ def _planned(
     prediction.answer_verification = packet["solution"]["verification"]
     prediction.attempts = answer.attempts
     prediction.valid_plans = answer.valid_plans
-    prediction.execution_success = answer.status == "solved"
+    if answer.trace:
+        prediction.execution_success = answer.result is not None
     prediction.tool_calls = len(answer.trace)
+    prediction.failed_tool_calls = sum(bool(step.error) for step in answer.trace)
+    prediction.correction_reasons = tuple(
+        feedback.partition(":")[0] for feedback in answer.corrections
+    )
     return next(
         (
             row
@@ -241,8 +257,11 @@ def _infer(
             settings.rag,
             tool_metadata_only=mode == "C",
             registry={} if mode == "B" else TOOL_REGISTRY,
+            balanced=mode == "D-balanced",
         )
         prediction.retrieved_sources = tuple(h.concept.source_id for h in context.hits)
+        prediction.candidate_tools = tuple(tool.id for tool in context.tools)
+        prediction.context_units = context.context_units
     if mode in ("A", "B"):
         _direct(question, provider, settings, context, prediction, reference=reference)
     else:
@@ -251,6 +270,16 @@ def _infer(
     calls = provider.calls[offset:]
     prediction.seconds = monotonic() - started
     prediction.inference_seconds = sum(call.seconds for call in calls)
+    prediction.retry_wait_seconds = sum(call.retry_wait_seconds for call in calls)
+    if prediction.status == "backend_unavailable":
+        prediction.operational_failure = next(
+            (
+                call.operational_failure
+                for call in reversed(calls)
+                if call.operational_failure is not None
+            ),
+            "provider",
+        )
     prediction.transport_attempts = sum(call.transport_attempts for call in calls)
     prediction.prompt_tokens = _tokens([call.prompt_tokens for call in calls])
     prediction.completion_tokens = _tokens([call.completion_tokens for call in calls])
@@ -323,6 +352,8 @@ def metrics(rows: list[Prediction]) -> dict[str, object]:
     pending = sum(r.scoring_exclusion == "result_requires_review" for r in well_posed)
     expected_numeric = n + pending
     times = sorted(r.inference_seconds for r in rows if r.attempts)
+    total_times = sorted(r.seconds for r in rows)
+    repaired = [r for r in rows if r.attempts > 1]
     return {
         "questions": len(rows),
         "in_scope": n,
@@ -353,21 +384,42 @@ def metrics(rows: list[Prediction]) -> dict[str, object]:
         ),
         "incorrect_answer_rate": ratio(len(answered) - correct, n),
         "backend_failures": sum(r.status == "backend_unavailable" for r in rows),
+        "trial_statuses": dict(Counter(r.status for r in rows)),
+        "operational_failures": dict(
+            Counter(
+                r.operational_failure for r in rows if r.operational_failure is not None
+            )
+        ),
         "clarification_quality": _average([r.clarification_correct for r in rows]),
         "unsupported_accuracy": _average(
             [r.correct for r in rows if r.expected_status == "unsupported"]
         ),
         "retrieval_recall": _average([r.retrieval_recall for r in rows]),
+        "linked_tool_proxy_recall": _average([r.tool_proxy_recall for r in rows]),
+        "mean_context_units": _average([float(r.context_units) for r in rows]),
         "tool_selection_accuracy": _average([r.tool_correct for r in rows]),
         "parameter_accuracy_given_selected_tool": _average(
             [r.parameters_correct for r in rows]
         ),
         "valid_plan_fraction": ratio(
-            sum(r.valid_plans or 0 for r in scoped),
-            sum(r.attempts for r in scoped if r.valid_plans is not None),
+            sum(r.valid_plans or 0 for r in rows),
+            sum(r.attempts for r in rows if r.valid_plans is not None),
         ),
-        "execution_success": _average([r.execution_success for r in scoped]),
+        "execution_success": _average([r.execution_success for r in rows]),
+        "tool_calls": sum(r.tool_calls for r in rows),
+        "failed_tool_calls": sum(r.failed_tool_calls for r in rows),
         "retry_frequency": ratio(sum(r.attempts > 1 for r in rows), len(rows)),
+        "corrected_trials": len(repaired),
+        "solved_after_correction": sum(r.status == "solved" for r in repaired),
+        "scored_correct_after_correction": sum(r.correct is True for r in repaired),
+        "correction_reasons": dict(
+            Counter(reason for r in rows for reason in r.correction_reasons)
+        ),
+        "median_total_seconds": statistics.median(total_times) if total_times else None,
+        "p95_total_seconds": total_times[(95 * len(total_times) + 99) // 100 - 1]
+        if total_times
+        else None,
+        "retry_wait_seconds": sum(r.retry_wait_seconds for r in rows),
         "median_inference_seconds": statistics.median(times) if times else None,
         "p95_inference_seconds": times[(95 * len(times) + 99) // 100 - 1]
         if times
@@ -421,7 +473,7 @@ def _write_reports(
 ) -> None:
     grouped = {
         mode: metrics([r for r in rows if r.mode == mode])
-        for mode in MODES
+        for mode in AVAILABLE_MODES
         if any(r.mode == mode for r in rows)
     }
     seed = metadata["evaluation_seed"]
@@ -433,6 +485,11 @@ def _write_reports(
         "metrics": grouped,
         "predictions": [asdict(r) for r in rows],
     }
+    interruptions = output / "interruptions.jsonl"
+    if interruptions.exists():
+        document["interruptions"] = [
+            json.loads(line) for line in interruptions.read_text().splitlines()
+        ]
     with (output / "predictions.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(asdict(rows[0])))
         writer.writeheader()
@@ -448,17 +505,25 @@ def _write_reports(
         "",
         f"Split **{metadata['split']}**",
         "",
-        "| Mode | Scored in-scope | Correctness | Selective accuracy | Coverage |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        "| Mode | Scored | Score agreement | Selective agreement | Coverage | "
+        "Linked-tool recall | Backend failures |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for mode, result in grouped.items():
-        fields = ["in_scope", "overall_correctness", "selective_accuracy", "coverage"]
+        fields = [
+            "in_scope",
+            "overall_correctness",
+            "selective_accuracy",
+            "coverage",
+            "linked_tool_proxy_recall",
+            "backend_failures",
+        ]
         lines.append(
             f"| {mode} | " + " | ".join(str(result[key]) for key in fields) + " |"
         )
     lines += [
         "",
-        "Core accuracy metrics use automatically scored well-posed trials.",
+        "Automatic reference scores measure numeric agreement.",
         "See results.json for exclusions and completion across all well-posed trials.",
         "See results.json for clarification, abstention, and diagnostic metrics.",
         "Wilson intervals are descriptive and only reported for one trial per family.",
@@ -580,7 +645,12 @@ def run(
     *,
     resume: bool = False,
     dataset: DatasetName = "legacy",
+    pilot: bool = False,
 ) -> None:
+    if pilot and (dataset, split) != ("reference-v1", "dev"):
+        raise ValueError("The pilot requires --dataset reference-v1 --split dev")
+    if "D-balanced" in modes and (dataset, split) != ("reference-v1", "dev"):
+        raise ValueError("D-balanced is a reference development experiment")
     if settings.model.backend == Backend.MOCK:
         raise ValueError("Select a real provider for a measured benchmark")
     reference = None
@@ -594,15 +664,22 @@ def run(
         raise ValueError("Unknown evaluation dataset")
     metadata = manifest(settings, split, fingerprint, knowledge, modes)
     metadata["dataset"] = reference.provenance if reference else {"name": "legacy"}
+    if pilot:
+        assert reference is not None
+        selected, metadata["selection"] = select_pilot(
+            reference, settings.evaluation.seed
+        )
     manifest_path = output / "manifest.json"
     checkpoint_path = output / "predictions.partial.jsonl"
     rows: list[Prediction] = []
+    fragment = b""
+    checkpoint_bytes = b""
     if resume:
         if (output / "results.json").exists():
             raise ValueError("Evaluation already completed")
         previous = json.loads(manifest_path.read_text(encoding="utf-8"))
         normalized = json.loads(json.dumps(metadata))
-        if any(
+        if previous.get("selection") != normalized.get("selection") or any(
             previous.get(key) != value
             for key, value in normalized.items()
             if key != "timestamp_utc"
@@ -610,9 +687,11 @@ def run(
             raise ValueError("Run configuration or inputs changed since the checkpoint")
         metadata["timestamp_utc"] = previous["timestamp_utc"]
         if checkpoint_path.exists():
+            raw = checkpoint_path.read_bytes()
+            marker = raw.rfind(b"\n") + 1
+            checkpoint_bytes, fragment = raw[:marker], raw[marker:]
             rows = [
-                Prediction(**json.loads(line))
-                for line in checkpoint_path.read_text(encoding="utf-8").splitlines()
+                Prediction(**json.loads(line)) for line in checkpoint_bytes.splitlines()
             ]
     else:
         output.mkdir(parents=True, exist_ok=False)
@@ -634,6 +713,17 @@ def run(
     ]
     if [(r.id, r.mode, r.repetition) for r in rows] != expected:
         raise ValueError("Checkpoint rows do not match the planned run")
+    if fragment:
+        # Preserve the original bytes before retrying the uncommitted trial.
+        with (output / "checkpoint-fragments.jsonl").open("a", encoding="utf-8") as log:
+            log.write(
+                json.dumps(
+                    {"offset": len(checkpoint_bytes), "fragment_hex": fragment.hex()}
+                )
+                + "\n"
+            )
+        with checkpoint_path.open("r+b") as checkpoint_file:
+            checkpoint_file.truncate(len(checkpoint_bytes))
     with checkpoint_path.open("a", encoding="utf-8") as checkpoint:
         for case, mode, repetition in islice(jobs, len(rows), None):
             if isinstance(case, Case):
@@ -648,6 +738,24 @@ def run(
                 row.expected_status = key.status
                 row.reference_verification = key.verification_method
                 row.reference_behavior = key.behavior
+                if mode in ("B", "D", "E", "D-balanced"):
+                    targets = set(key.concept_ids)
+                    row.missing_concepts = tuple(
+                        sorted(targets - set(row.retrieved_sources))
+                    )
+                    if targets:
+                        row.retrieval_recall = 1 - len(row.missing_concepts) / len(
+                            targets
+                        )
+                if mode not in ("A", "B"):
+                    linked = linked_tools(key.concept_ids)
+                    row.missing_linked_tools = tuple(
+                        sorted(linked - set(row.candidate_tools))
+                    )
+                    if linked:
+                        row.tool_proxy_recall = 1 - len(row.missing_linked_tools) / len(
+                            linked
+                        )
                 solution = (
                     Solution.loads(json.dumps(row.solution))
                     if row.solution is not None and key.exclusion is None
@@ -656,9 +764,15 @@ def run(
                 row.correct, row.scoring_exclusion = score_reference(
                     row.status, solution.result if solution else row.result, key
                 )
-            if not rows and row.status == "backend_unavailable":
+            if row.status == "backend_unavailable" and (
+                not rows or row.operational_failure in {"authentication", "rate_limit"}
+            ):
+                with (output / "interruptions.jsonl").open(
+                    "a", encoding="utf-8"
+                ) as log:
+                    log.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
                 raise ValueError(
-                    f"Provider unavailable on the first case. {row.message}"
+                    f"Campaign paused at {row.id} ({row.mode}). {row.message}"
                 )
             rows.append(row)
             checkpoint.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
@@ -682,7 +796,10 @@ def main() -> int:
     parser.add_argument(
         "--dataset", choices=("legacy", "reference-v1"), default="legacy"
     )
-    parser.add_argument("--mode", choices=MODES, action="append")
+    parser.add_argument("--mode", choices=AVAILABLE_MODES, action="append")
+    parser.add_argument(
+        "--pilot", action="store_true", help="Select 24 development roots."
+    )
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument(
@@ -696,17 +813,25 @@ def main() -> int:
         settings = load_settings(
             args.config, profile=args.profile, overrides=dict(args.set)
         )
+        if args.pilot and (args.dataset, args.split) != ("reference-v1", "dev"):
+            parser.error("--pilot requires --dataset reference-v1 --split dev")
         if args.audit:
             if args.dataset == "reference-v1":
                 knowledge, reference = audit_reference(settings, args.split)
-                count, fingerprint = len(reference.questions), reference.fingerprint
+                questions, selection = (
+                    select_pilot(reference, settings.evaluation.seed)
+                    if args.pilot
+                    else (reference.questions, None)
+                )
+                count, fingerprint = len(questions), reference.fingerprint
                 provenance = reference.provenance
                 exclusions = Counter(
                     key.exclusion
-                    for key in reference.keys.values()
-                    if key.exclusion is not None
+                    for question in questions
+                    if (key := reference.keys[question.id]).exclusion is not None
                 )
             else:
+                selection = None
                 knowledge, fingerprint, cases = audit(settings, args.split)
                 count, provenance, exclusions = (
                     len(cases),
@@ -725,6 +850,7 @@ def main() -> int:
                         "dataset_sha256": fingerprint,
                         "knowledge_sha256": knowledge,
                         "inference": False,
+                        "selection": selection,
                     }
                 )
             )
@@ -742,6 +868,7 @@ def main() -> int:
             output,
             resume=args.resume,
             dataset=cast(DatasetName, args.dataset),
+            pilot=args.pilot,
         )
     except KeyboardInterrupt:
         return 130

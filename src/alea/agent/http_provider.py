@@ -19,6 +19,10 @@ from alea.settings import Backend, Settings, StructuredOutput
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
+class AuthenticationError(ProviderError):
+    """A missing, malformed, or rejected credential."""
+
+
 class RateLimited(ProviderError):
     def __init__(self, retry_after: str | None) -> None:
         super().__init__("Inference request failed (HTTP 429)")
@@ -39,6 +43,8 @@ class InferenceCall:
     completion_tokens: int | None
     served_model: str | None
     transport_attempts: int = 1
+    retry_wait_seconds: float = 0.0
+    operational_failure: str | None = None
 
 
 @dataclass(frozen=True)
@@ -153,6 +159,8 @@ class ChatProvider:
         started = monotonic()
         deadline = started + timeout
         attempts = 0
+        retry_wait = 0.0
+        failure = None
         envelope: dict[str, object] = {}
         try:
             while True:
@@ -173,8 +181,21 @@ class ChatProvider:
                         or wait >= deadline - monotonic()
                     ):
                         raise
-                    sleep(wait)
+                    waiting = monotonic()
+                    try:
+                        sleep(wait)
+                    finally:
+                        retry_wait += monotonic() - waiting
             return self._content(envelope)
+        except ProviderError as error:
+            failure = (
+                "authentication"
+                if isinstance(error, AuthenticationError)
+                else "rate_limit"
+                if isinstance(error, RateLimited)
+                else "provider"
+            )
+            raise
         finally:
             usage = envelope.get("usage")
             prompt, completion = (
@@ -185,11 +206,13 @@ class ChatProvider:
             served = envelope.get("model")
             self.calls.append(
                 InferenceCall(
-                    monotonic() - started,
+                    monotonic() - started - retry_wait,
                     prompt if type(prompt) is int and prompt >= 0 else None,
                     completion if type(completion) is int and completion >= 0 else None,
                     served if isinstance(served, str) else None,
                     attempts,
+                    retry_wait,
+                    failure,
                 )
             )
 
@@ -245,10 +268,12 @@ class ChatProvider:
         if not loopback and url.scheme != "https":
             raise ProviderError("Use HTTPS or an authorized loopback tunnel")
         token = os.environ.get(model.api_key_env, "")
+        if host == "api.groq.com" and not token:
+            raise AuthenticationError(f"Set {model.api_key_env} in the environment")
         if token and (
             not token.isascii() or any(not 33 <= ord(c) <= 126 for c in token)
         ):
-            raise ProviderError("Invalid inference API key format")
+            raise AuthenticationError("Invalid inference API key format")
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
@@ -270,8 +295,9 @@ class ChatProvider:
                 if status == 429:
                     raise RateLimited(response.getheader("Retry-After"))
                 if status in (401, 403):
-                    raise ProviderError(
-                        f"Inference authentication failed (HTTP {status})"
+                    raise AuthenticationError(
+                        f"Inference authentication failed (HTTP {status}). "
+                        f"Check {model.api_key_env} and its endpoint access."
                     )
                 if (
                     resource == "/chat/completions"

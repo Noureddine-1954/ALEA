@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from collections import Counter
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -13,6 +14,8 @@ from alea.agent.provider import Request
 from alea.config import load_settings
 from alea.evaluation import run as runner
 from alea.evaluation.dataset import Question
+from alea.evaluation.pilot import select_pilot
+from alea.evaluation.pilot_review import review
 from alea.evaluation.reference import (
     check_reference_split,
     development_folds,
@@ -135,6 +138,88 @@ def test_reference_files_cannot_be_used_as_inference_context() -> None:
     )
     with pytest.raises(ValueError, match="cannot serve as inference context"):
         runner.audit_reference(settings, "dev")
+
+
+def test_pilot_is_chapter_balanced_and_independent_of_input_order() -> None:
+    dataset = load_reference(DATA, "development")
+    selected, selection = select_pilot(dataset, 42)
+    assert select_pilot(replace(dataset, questions=dataset.questions[::-1]), 42) == (
+        selected,
+        selection,
+    )
+    keys = [dataset.keys[q.id] for q in selected]
+    assert len({key.family for key in keys}) == 24
+    assert Counter(key.chapter for key in keys) == {
+        "COMB": 6,
+        "PROB": 6,
+        "DISCRETE": 6,
+        "CONTINUOUS": 6,
+    }
+    assert all(key.partition == "core" and key.variant_of is None for key in keys)
+    assert select_pilot(dataset, 43)[0] != selected
+
+
+def test_pilot_resume_keeps_auth_failure_and_retries_only_pending_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dataset = load_reference(DATA, "development")
+    settings = load_settings(profile="groq", environ={})
+    output = tmp_path / "pilot"
+    seen: list[tuple[str, str, int]] = []
+    modes = runner.AVAILABLE_MODES
+
+    def simulate(
+        q: Question, mode: runner.Mode, repetition: int, *_args: object, **_kw: object
+    ) -> tuple[runner.Prediction, None]:
+        seen.append((q.id, mode, repetition))
+        row = runner.Prediction(q.id, "", "", q.language, mode, repetition, "solved")
+        if len(seen) == 3:
+            row.status = "backend_unavailable"
+            row.operational_failure = "authentication"
+            row.message = "HTTP 401"
+        else:
+            row.status = "solved"
+            row.result = "1"
+        return row, None
+
+    monkeypatch.setattr(runner, "_infer", simulate)
+    with pytest.raises(ValueError, match="Campaign paused"):
+        runner.run(settings, "dev", modes, output, dataset="reference-v1", pilot=True)
+    checkpoint = output / "predictions.partial.jsonl"
+    assert len(checkpoint.read_text().splitlines()) == 2
+    assert not (output / "results.json").exists()
+    with checkpoint.open("ab") as stream:
+        stream.write(b'{"id": "uncommitted')
+    with pytest.raises(ValueError, match="inputs changed"):
+        runner.run(settings, "dev", modes, output, dataset="reference-v1", resume=True)
+    runner.run(
+        settings, "dev", modes, output, dataset="reference-v1", pilot=True, resume=True
+    )
+    assert seen[2] == seen[3]
+    fragments = (output / "checkpoint-fragments.jsonl").read_text()
+    assert (
+        bytes.fromhex(json.loads(fragments)["fragment_hex"]) == b'{"id": "uncommitted'
+    )
+    report = json.loads((output / "results.json").read_text())
+    assert len(report["predictions"]) == 144
+    assert report["interruptions"][0]["operational_failure"] == "authentication"
+    for mode in modes:
+        ids = {row["id"] for row in report["predictions"] if row["mode"] == mode}
+        assert ids == {q.id for q in select_pilot(dataset, 42)[0]}
+    raw = (output / "results.json").read_bytes()
+    packet = review(DATA, raw)
+    annotation_file = output / "review.json"
+    annotation_file.write_text(json.dumps(packet))
+    with pytest.raises(ValueError, match="Missing or invalid mathematical review"):
+        review(DATA, raw, annotation_file)
+    annotated = json.loads(annotation_file.read_text())
+    for entry in annotated["entries"]:
+        entry["annotation"].update(overall_correct=False, modeling_correct=False)
+    annotation_file.write_text(json.dumps(annotated))
+    verified = review(DATA, raw, annotation_file)
+    assert verified["reviewed_answers"] == 144
+    with pytest.raises(ValueError, match="different result bytes"):
+        review(DATA, raw + b"\n", annotation_file)
 
 
 def test_reference_run_scores_the_typed_planned_result(

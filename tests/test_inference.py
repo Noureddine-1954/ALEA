@@ -272,3 +272,75 @@ def test_rate_limit_without_eligible_retry_is_reported(
     assert answer.status == "backend_unavailable"
     assert "429" in answer.message and "secret" not in answer.message
     factory.assert_called_once()
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_authentication_diagnosis_stops_without_generation(
+    status: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from alea.diagnostics import diagnose
+
+    settings = replace(REMOTE, model=replace(REMOTE.model, rate_limit_retries=2))
+    monkeypatch.setenv(settings.model.api_key_env, "test-secret")
+    factory = mock_connection(
+        monkeypatch, settings, response("test-secret", status=status)
+    )
+    report = diagnose(settings)
+    assert report["authentication"] == "failed"
+    assert settings.model.api_key_env in str(report["message"])
+    assert "test-secret" not in str(report)
+    factory.assert_called_once()
+    assert factory.return_value.request.call_args.args == ("GET", "/v1/models")
+
+
+def test_groq_auth_probe_requires_a_local_credential(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from alea.diagnostics import diagnose
+
+    settings = load_settings(
+        profile="groq", environ={}, overrides={"remote.allow_network": "true"}
+    )
+    monkeypatch.delenv(settings.model.api_key_env, raising=False)
+    factory = mock_connection(monkeypatch, settings)
+    report = diagnose(settings, auth_only=True)
+    assert report["authentication"] == "failed"
+    factory.assert_not_called()
+
+
+def test_retry_wait_is_recorded_separately_from_inference(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from alea.agent.http_provider import ChatProvider
+
+    settings = replace(REMOTE, model=replace(REMOTE.model, rate_limit_retries=1))
+    elapsed = 0.0
+
+    def delay(seconds: float) -> None:
+        nonlocal elapsed
+        elapsed += seconds
+
+    rejected = response("", status=429)
+    rejected.getheader.return_value = "2"
+    mock_connection(monkeypatch, settings, rejected, response("{}"))
+    monkeypatch.setattr("alea.agent.http_provider.monotonic", lambda: elapsed)
+    monkeypatch.setattr("alea.agent.http_provider.sleep", delay)
+    provider = ChatProvider(settings)
+    original = ChatProvider._request
+
+    def request(
+        self: ChatProvider,
+        method: str,
+        resource: str,
+        timeout: float,
+        body: bytes | None = None,
+    ) -> bytes:
+        delay(0.25)
+        return original(self, method, resource, timeout, body)
+
+    monkeypatch.setattr(ChatProvider, "_request", request)
+    assert provider.complete("Respond in JSON", "Exercise", {}) == "{}"
+    [call] = provider.calls
+    assert call.seconds == 0.5
+    assert call.retry_wait_seconds == 2
+    assert call.transport_attempts == 2

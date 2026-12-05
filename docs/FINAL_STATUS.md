@@ -45,3 +45,20 @@ for current test and experiment evidence.
 - Reasoning figure checks covered Beta density, expected-loss endpoints
   and calibration-bin observation counts. Matplotlib is still unavailable
   for export verification.
+
+## Stage 07.1 verification
+
+| Acceptance item | Evidence |
+| --- | --- |
+| Safe authentication | The Groq metadata-only command reported missing `GROQ_API_KEY` before opening a connection. Simulated HTTP 401 and 403 stopped after one request without returning the credential or response body. |
+| Selection and resume | A frozen seed-42 development pilot selected 24 primary questions across 24 families, six per chapter. A simulated six-arm run retained the blocked trial and interrupted write separately, rejected a changed selection, and finished all 144 scheduled rows after resuming. |
+| Bounded retries and latency | Tests exercised 429 retry limits and timed retry sleep separately from inference work. The evaluator records wall time, transport attempts, retry wait, tokens when available, operational statuses and client resources. |
+| Matched retrieval | Offline measurements and per-question misses are in `runs/stage07-local/`. Matplotlib exported `pilot-retrieval.svg`. The A–E and matched D/D-balanced live commands are ready in the benchmark protocol. |
+| Mathematical review | The pilot review tool rejects incomplete review labels or mismatched run bytes. It reports reviewed overall and selective accuracy separately from arithmetic agreement and exposes modeling, tool and parameter labels. Tests used synthetic data. |
+| Quality gates | 562 tests and 96 subtests passed with workstation Python 3.11.15, pytest 9.1.1 and Matplotlib 3.11.0. Ruff 0.16.2 lint and changed-file formatting passed. Flake8 7.3.0 passed with `--extend-ignore=DAR` to disable the workstation-only docstring plugin. `git diff --check` passed. |
+| External blockers | No genuine inference, authorized quota observations or reviewed answers were available in this session. Locked sync could not obtain required wheels, including mypy 2.4.1. Strict typing and the locked suite remain unverified. Installed Ruff still flags pre-existing repository-wide formatting in `tests/test_resource_independence.py`. |
+
+The tests used `PYTHONPATH=src python3 -m pytest -q` with the temporary,
+pytest and Matplotlib caches under the project directory. The commands for
+reproducing the audit, authentication probe, campaigns and review are in
+[the Stage 07.1 protocol](benchmark.md#stage-071-pilot).

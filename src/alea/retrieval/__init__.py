@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from inspect import formatannotation
+from itertools import zip_longest
 
 from alea.registry import TOOL_REGISTRY, Tool
 from alea.retrieval.corpus import Concept, load_corpus
@@ -119,6 +120,7 @@ def retrieve(
     excluded_sources: tuple[str, ...] = (),
     ranker: ConceptRanker | None = None,
     preserve_bm25_head: bool = False,
+    balanced: bool = False,
 ) -> RetrievalResult:
     """Rank an up-to-date corpus and pack complete records into a bounded context."""
     if include_knowledge and not tool_metadata_only:
@@ -194,12 +196,6 @@ def retrieve(
     hits: list[Hit] = []
     candidates: dict[str, Candidate] = {}
     units = 0
-    for hit in ranked[: settings.top_k]:
-        cost = _units(hit)
-        if units + cost > settings.context_token_budget:
-            continue
-        hits.append(hit)
-        units += cost
     tool_documents = [
         (
             tool,
@@ -281,14 +277,48 @@ def retrieve(
                 row for row in tool_rows if row[1].id != first_tool
             ]
     tool_context_limited = False
-    for _, tool in tool_rows[: settings.max_candidate_tools]:
-        candidate = Candidate.from_tool(tool, tuple(h.concept.source_id for h in hits))
-        cost = _units(candidate)
+    note_pool = ranked[: settings.top_k]
+    tool_pool = [tool for _, tool in tool_rows[: settings.max_candidate_tools]]
+    if balanced:
+        packing = [
+            record
+            for pair in zip_longest(tool_pool, note_pool)
+            for record in pair
+            if record is not None
+        ]
+    else:
+        packing = [*note_pool, *tool_pool]
+    for record in packing:
+        item = (
+            record
+            if isinstance(record, Hit)
+            else Candidate.from_tool(
+                record, tuple(h.concept.source_id for h in hits) if not balanced else ()
+            )
+        )
+        cost = _units(item)
+        # Reserve the cost of all potential note links before selecting later notes.
+        if balanced and isinstance(record, Tool):
+            cost = _units(
+                Candidate.from_tool(
+                    record, tuple(h.concept.source_id for h in note_pool)
+                )
+            )
         if units + cost <= settings.context_token_budget:
-            candidates[tool.id] = candidate
+            if isinstance(item, Hit):
+                hits.append(item)
+            else:
+                candidates[item.id] = item
             units += cost
-        else:
+        elif isinstance(item, Candidate):
             tool_context_limited = True
+    if balanced:
+        sources = tuple(h.concept.source_id for h in hits)
+        candidates = {
+            identifier: Candidate.from_tool(registry[identifier], sources)
+            for identifier in candidates
+        }
+        units = sum(_units(item) for item in (*hits, *candidates.values()))
     status = (
         "matched"
         if hits

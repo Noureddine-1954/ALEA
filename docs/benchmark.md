@@ -83,6 +83,137 @@ question and rubric in the evaluator workspace. See the
 [Stage 06 protocol](probabilistic-reasoning.md) for denominators, exclusions,
 provenance and family-grouped development folds.
 
+## Stage 07.1 pilot
+
+From the repository root, keep the environment, compilation caches, figures
+and experiment output on the project filesystem.
+
+```sh
+mkdir -p .cache/{tmp,python,matplotlib} runs
+export UV_CACHE_DIR="$PWD/.uv-cache"
+export UV_PYTHON_INSTALL_DIR="$PWD/.cache/python"
+export TMPDIR="$PWD/.cache/tmp"
+export XDG_CACHE_HOME="$PWD/.cache"
+export MPLCONFIGDIR="$PWD/.cache/matplotlib"
+uv sync --locked --python 3.11 --extra visualization
+```
+
+Run the offline selection audit and then the metadata-only authentication
+probe. Supply `GROQ_API_KEY` through the environment without printing it.
+The probe makes at most one GET of the model list, sends no exercise, and
+requires network authorization in the configuration. HTTP 401 and 403 are
+terminal for the request. Verify the key and model access before starting
+generation. The probe reported a missing credential in this checkout before
+opening a connection.
+
+```sh
+uv run --locked --offline python -m alea.evaluation.run \
+  --profile groq --dataset reference-v1 --split dev --pilot --audit
+uv run --locked --offline alea diagnose --auth-only --profile groq --format json \
+  --set remote.allow_network true
+```
+
+The seed-42 pilot selects six core roots from six distinct families in each
+of the four chapters. It ranks family IDs and the questions within each
+family by separate seeded SHA-256 priorities. The selected IDs and method
+are stored with the development dataset fingerprint in the run manifest.
+The frozen selection has 18 scalar keys and six mathematical rubrics.
+Selection uses no solver outcomes and opens only development files.
+
+After confirming endpoint access and an authorized inference budget, start a
+new A–E campaign. The Groq settings and the existing arm definitions apply.
+This schedules 120 trials in one repetition. The configured generation and
+correction caps bound the number of provider requests. To enable bounded
+HTTP 429 retries when the approved quota allows it, set
+`model.rate_limit_retries` and `model.max_retry_after_seconds` before starting.
+The adapter accepts only a numeric delay under both the configured cap and
+the remaining deadline. Retry wait and request time are tracked separately.
+Account-specific token pacing is pending actual quota and usage evidence.
+
+```sh
+uv run --locked --offline python -m alea.evaluation.run \
+  --profile groq --dataset reference-v1 --split dev --pilot \
+  --set remote.allow_network true --output runs/groq-pilot-ae
+```
+
+Preserve earlier campaign directories. To continue the same interrupted
+campaign, repeat its command with `--resume` and the same output directory,
+options and source tree. The run validates the manifest, selection and
+checkpoint prefix. If authentication or rate limits interrupt a trial, the
+attempt stays in `interruptions.jsonl` and the trial remains pending. An
+incomplete checkpoint line is archived before retrying it. Backend failures
+committed to the schedule remain visible as operational outcomes.
+
+Run the matched retrieval experiment with just D and D-balanced. Both arms
+use the same model, generation settings, ranking scores and limits. D packs
+notes first, while D-balanced alternates tools and notes, starting with a
+tool. The 1,600-unit budget and six-tool limit reproduce the original
+development diagnostic settings for both arms. This campaign is separate
+from the A–E campaign at the Groq profile's 2,400-unit, 12-tool ceiling.
+
+```sh
+uv run --locked --offline python -m alea.evaluation.run \
+  --profile groq --dataset reference-v1 --split dev --pilot \
+  --mode D --mode D-balanced --set rag.max_candidate_tools 6 \
+  --set rag.context_token_budget 1600 --set remote.allow_network true \
+  --output runs/groq-pilot-retrieval
+```
+
+Export a packet for a mathematical reviewer after each campaign completes.
+Fill in `overall_correct` and `modeling_correct` for each answered trial.
+Grade tool selection and parameters independently when the response contains
+a proposed tool step, and leave those fields null when inapplicable.
+Accept sound alternative derivations. Save the annotated copy separately.
+The report requires every answered row to have labels and binds reviews to
+the exact result bytes. Review outputs are separate from reliability fits.
+
+```sh
+uv run --locked --offline python -m alea.evaluation.pilot_review \
+  runs/groq-pilot-retrieval/results.json > runs/groq-pilot-retrieval/review-packet.json
+uv run --locked --offline --extra visualization python -m alea.evaluation.pilot_review \
+  runs/groq-pilot-retrieval/results.json \
+  --annotations runs/groq-pilot-retrieval/reviewed.json \
+  --plot runs/groq-pilot-retrieval/reviewed.svg > runs/groq-pilot-retrieval/review-metrics.json
+```
+
+### Observed offline retrieval
+
+```sh
+mkdir -p runs/stage07-local
+uv run --locked --offline --extra visualization python -m alea.evaluation.retrieval_pilot \
+  --profile groq --set rag.max_candidate_tools 6 --set rag.context_token_budget 1600 \
+  --plot runs/stage07-local/pilot-retrieval.svg > runs/stage07-local/pilot-retrieval.json
+```
+
+Add `--full` for the 122 primary development questions. Omit the two
+retrieval overrides to use the Groq profile ceilings. Rates are macro means
+over questions. Linked tools come from registry metadata, so recall does
+not establish that a tool is necessary or sufficient for a solution.
+
+| Development sample | Budget / tool limit | BM25 concept | Balanced concept | BM25 linked tool | Balanced linked tool |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 24 pilot | 1,600 / 6 | 70.83% | 61.11% | 49.31% | 65.97% |
+| 122 primary | 1,600 / 6 | 74.59% | 71.04% | 52.60% | 69.54% |
+| 24 pilot | 2,400 / 12 | 70.83% | 70.83% | 71.18% | 71.18% |
+
+The earlier 76.09% figure was supplied without a corresponding implementation
+or artifact in this checkout. The table reports the measured alternating
+packing policy. At 1,600 units combinatorics linked-tool recall stayed at
+52.00% over 25 primary questions. The development tree enumeration item
+`REF-branch-count` missed its product-rule label and linked tool under both
+policies, including a diagnostic with the packing budget relaxed. Its tool
+ranking contained unrelated density and hypergeometric tools, which points
+to lexical ranking as well as the limits of the curriculum proxy for an
+uneven tree. Bayes linked-tool recall rose from 16.67% to 50.00% over three
+development roots. Both arms still missed the reverse-negative item's Bayes
+label and linked tools. There are no primary development targets annotated
+with the hypergeometric concept. A generic French without-replacement
+terminology probe retrieved the concept and both linked tools in both arms.
+
+These are retrieval measurements. Mathematical correctness, provider latency
+and token usage for the live pilot remain pending. No held-out questions
+were used to select the pilot or diagnose retrieval.
+
 ### Development-only ranking diagnostic
 
 Run `uv run --locked --offline python -m alea.evaluation.ranking` to compare

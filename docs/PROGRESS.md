@@ -100,3 +100,39 @@ new calibration, Beta-density and expected-loss figure command checks
 mathematical inputs and uses the existing optional visualization extra.
 Offline tests cover plot coordinates and observation-count validation.
 Render verification still requires Matplotlib.
+
+## Stage 07.1 checkpoint
+
+- Audited revision `010b505`. The Groq profile defaults to network disabled.
+  The adapter already limits numeric Retry-After to the configured retry count,
+  per-delay cap and remaining request deadline. No account quota or live usage
+  was available to justify a token pacing policy.
+- The authentication-only CLI probe stops on a missing, invalid or rejected
+  credential. The local Groq probe found no credential and sent no HTTP
+  request. No previous campaign directory was present in this checkout.
+- Frozen the seed-42 pilot as six primary roots from distinct families in
+  each chapter. Its offline audit found 18 scalar targets and six mathematical
+  rubrics. Simulated execution verified the 144-trial schedule with the
+  optional sixth arm, the authentication pause, fragment preservation,
+  mismatched-selection rejection and resume of the pending row.
+- Measured matched retrieval at the original six-tool, 1,600-unit budget.
+  The pilot linked-tool proxy rose from 49.31% to 65.97% and concept recall
+  fell from 70.83% to 61.11%. At the Groq profile ceilings the 24-question
+  results were identical across packing policies. The full development
+  run measured 52.60% versus 69.54% linked-tool recall. The original 76.09%
+  result could not be reproduced from the available checkout.
+- Added an independent-review packet with result-byte binding, reviewed
+  metrics and paired contrasts. The script was exercised with synthetic
+  responses and labels. Exported the actual offline retrieval SVG to
+  `runs/stage07-local/pilot-retrieval.svg`. No live correctness chart exists.
+- The complete suite passed using the available workstation environment.
+  Ruff lint, changed-file formatting, Flake8 and the whitespace check passed.
+  The locked environment and strict mypy gate could not run because the
+  locked dependency wheels were missing and network installation was
+  interrupted. Repository-wide formatting with the installed Ruff flagged
+  two pre-existing signatures in `tests/test_resource_independence.py`.
+- Priorities after the pilot are independent mathematical review, matched
+  retrieval and correctness contrasts, then the larger development campaign.
+  Reliability fitting and Stage 07.2 depend on genuinely reviewed outcomes.
+  The immediate blocker is a valid, authorized Groq credential and quota.
+  Exact commands are in [the pilot protocol](benchmark.md#stage-071-pilot).

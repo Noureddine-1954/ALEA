@@ -227,6 +227,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ],
         help="Solve or diagnose inference, check settings, or inspect retrieval.",
     )
+    parser.add_argument("--auth-only", action="store_true", help="Only list models.")
     parser.add_argument(
         "--config",
         type=Path,
@@ -346,7 +347,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error(str(error))
 
         if command == "diagnose":
-            diagnostic = diagnose(settings)
+            diagnostic = diagnose(settings, auth_only=args.auth_only)
             structured = settings.app.output_format == OutputFormat.JSON
             print(
                 json.dumps(

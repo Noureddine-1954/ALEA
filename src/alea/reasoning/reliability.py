@@ -173,11 +173,14 @@ class ReasoningRecord:
         return json.dumps(self.payload(), default=encode, allow_nan=False)
 
 
+DEFAULT_LOSS_POLICY = LossPolicy()
+
+
 def observe(
     answer: Answer,
     model: Reliability | None = None,
     *,
-    policy: LossPolicy = LossPolicy(),
+    policy: LossPolicy = DEFAULT_LOSS_POLICY,
 ) -> ReasoningRecord:
     """Record a recommendation after validation without changing the answer."""
     evidence = Evidence.from_answer(answer)
