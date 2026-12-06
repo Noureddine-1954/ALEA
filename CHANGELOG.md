@@ -2,6 +2,9 @@
 
 ## Unreleased · proposed 0.1.0
 
+- Add shared French and English tutoring, referenced lessons, checked practice
+  with progressive hints and a separate conversational verification protocol.
+
 - Add one-command environment setup and a default credential-free gateway
   profile, with explicit offline and optional direct-provider modes.
 - Add a Cloudflare Worker, server-side credentials, bounded quotas and

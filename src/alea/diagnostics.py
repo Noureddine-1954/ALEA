@@ -32,7 +32,17 @@ def diagnose(settings: Settings, *, auth_only: bool = False) -> dict[str, object
     provider = ChatProvider(settings)
     started = monotonic()
     try:
-        models = provider.list_models()
+        if model.backend == Backend.OLLAMA:
+            installed = provider.ollama_models()
+            digest = installed.get(model.id)
+            report["model_digest"] = digest
+            models = (
+                tuple(installed)
+                if not model.revision or model.revision == digest
+                else ()
+            )
+        else:
+            models = provider.list_models()
     except AuthenticationError as error:
         return {
             **report,
@@ -50,7 +60,9 @@ def diagnose(settings: Settings, *, auth_only: bool = False) -> dict[str, object
         report.update(model_listing="listed" if model.id in models else "not_listed")
         if model.id not in models:
             report["model_listing_message"] = (
-                "Check the configured model ID and model access for this credential."
+                "Check ollama list, model.id and the requested digest."
+                if model.backend == Backend.OLLAMA
+                else "Check the model ID and credential access."
             )
     report["model_listing_seconds"] = monotonic() - started
     if auth_only:

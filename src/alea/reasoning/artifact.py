@@ -6,6 +6,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from alea.agent import Answer
+from alea.agent.http_provider import prompt_name
 from alea.agent.plans import decode_json
 from alea.reasoning.reliability import (
     DEFAULT_PRIOR,
@@ -56,7 +57,9 @@ def runtime_signature(
     prompt = (
         Path(settings.model.prompt_path)
         if settings.model.prompt_path
-        else Path(__file__).resolve().parents[1] / "prompts" / "plan.txt"
+        else Path(__file__).resolve().parents[1]
+        / "prompts"
+        / prompt_name(settings.model)
     )
     return {
         "code_sha256": code_fingerprint(),

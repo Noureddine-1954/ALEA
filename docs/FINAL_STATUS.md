@@ -3,10 +3,11 @@
 See the [public release gate](#public-release-gate) for the authoritative
 publication decision. Earlier sections retain historical verification.
 
-The local application and academic demonstration have been verified.
-Scientific acceptance remains pending authorized real-model execution and
-independent review. See the [completion plan](COMPLETION_PLAN.md) for the
-remaining dependencies and next actions.
+The local application, installed Ollama inference and academic demonstration
+have been verified. Scientific acceptance still requires paired execution,
+independent review and a frozen held-out evaluation. See the
+[completion plan](COMPLETION_PLAN.md) for the remaining dependencies and next
+actions.
 
 | Deliverable | Current evidence | Outstanding |
 | --- | --- | --- |
@@ -336,7 +337,7 @@ remediation remain release gates.
 | [ ] Hosted verification | The read-only GitHub Actions workflow is configured. Record its first successful run after an authorized push. Verify a real anonymous clone after visibility is approved. Only Fedora Linux was exercised locally. |
 | [ ] Historical credentials | Revoke affected Groq credentials, review usage and confirm revocation privately. Authorize a fresh public history or a coordinated rewrite. Re-scan published refs before sharing the repository. [Security remediation](../SECURITY.md#historical-findings-and-remediation) |
 | [ ] Licensing and attribution | Approve a license for the original code and confirm rights for course notes, exercises and keys, academic materials, branding and screenshots. MIT is recommended for the original code. [Third-party notices](../THIRD_PARTY_NOTICES.md) |
-| [ ] Real gateway launch | Authorize Cloudflare and Groq accounts and a cost envelope. Deploy with the switch off, install a fresh server-side secret, enable the gateway, and record its actual HTTPS URL. Verify unfamiliar exercises from a credential-free clone through JSON and SSE. [Runbook](gateway.md#operator-deployment) |
+| [ ] Real gateway launch | The configured Worker lists its model. Its most recent completion returned HTTP 429. After quota is available, verify unfamiliar exercises from a credential-free clone through JSON and SSE. [Runbook](gateway.md#operator-deployment) |
 | [ ] Reviewed scientific evidence | Complete the authorized operational pilot, matched A–E development runs and a frozen held-out run. Report independent correctness, coverage, latency, tokens and family-aware uncertainty. The offline figures and reports above do not measure real inference accuracy. |
 | [ ] Publication | Approve the updated captures and final French defense, then authorize the repository visibility, push, tag and announcement separately. [Release draft](release-notes.md) |
 
@@ -466,9 +467,8 @@ listed in the public release gate above.
 
 ### Owner actions blocking public release
 
-1. Deploy the Worker, set a fresh Groq key as a server-side secret, configure
-   the verified gateway URL, and pass the credential-free real-inference
-   smoke test. The gateway is not deployed for this checkout.
+1. Repeat the credential-free completion smoke when the configured Worker
+   has available quota. The post-consolidation check below records HTTP 429.
 2. Provide authorized quota and run the staged live A–D evaluation, followed
    by independent review and the separate frozen held-out protocol. Do not
    report model accuracy before those observations and reviews exist.
@@ -477,3 +477,127 @@ listed in the public release gate above.
    third-party material before public publication.
 4. Authorize any eventual push or public release. No deployment, push,
    history rewrite or publication occurred in this work.
+
+## Inference efficiency and optional local execution
+
+- The archived matched GPT-OSS 120B pilot used the same seed-42 eight-case
+  file as the current model-screening command. It logged 32 completed trials
+  and eight additional rate-limit interruptions. Recorded input and output
+  total 50,250 and 14,359 tokens. Usage for the interruptions is unknown.
+  There were 24 numeric matches, 27 answers and five plan validation
+  failures. Independent modeling and explanation review is pending.
+- The compact planner reduced the measured system prompt from 5,341 to
+  1,958 UTF-8 bytes. In an offline replay, median JSON object request size
+  dropped by about 52% in C and 39% in D. The archived 120B settings and
+  hosted gateway profile retain their previous defaults. These byte
+  measurements leave live candidate token consumption and correctness open.
+- Direct Groq supports opt-in reasoning effort and non-streaming schema
+  requests. Optional Ollama uses loopback native chat, configurable budgets,
+  structured JSON, and an installed model digest for campaign provenance.
+  Its payload and telemetry were tested offline. This laptop had 6.4 GiB
+  available RAM, no detected GPU device and no running Ollama service.
+  The 4B model is the first local screening candidate.
+- The public Worker URL is configured. The final credential-free check
+  successfully listed the configured model. The single completion request
+  returned HTTP 429 with Retry-After 26,059 seconds and unknown usage.
+  The offline smoke passed the hosted profile selection and the web,
+  terminal, laboratory and export checks. Worker tests and dry build passed.
+- The genuine historical pilot and the offline compaction audit support
+  separate reports. Regenerate the baseline SVG and JSON or append matched
+  candidate reports with the [efficiency protocol](moulinette.md#model-efficiency-protocol).
+  The generated corpus and the frozen curated benchmark remain separate.
+
+To finish model selection, provide authorized direct Groq quota, provision a
+compatible local Ollama installation and model, then compare on the matched
+32-trial screening schedule. Review promising configurations on 100
+development cases before authorizing held-out evaluation. A successful
+credential-free completion smoke remains pending gateway quota reset.
+
+## Final conversational tutor
+
+- Web and interactive terminal share the tutor. Common identity and scope
+  questions, authored French and English lessons, practice requests, and
+  checked binomial examples can run locally. Practice supports progressive
+  hints and exact answer verification. The exercise key remains hidden
+  until correction or verification. Definitions cite the configured course
+  source and preserve its verification status.
+- Unfamiliar formulations use the bounded planner and existing execution
+  validators. Topic changes and conversation reset retire the active
+  practice exercise. Numerical graphs continue to use the solution
+  contract. The tutor stays outside the scientific A–D execution path.
+- Verified the offline launcher from an isolated Fedora 43 source copy with
+  a path containing spaces, a fresh Python 3.14 environment, and no user
+  configuration. The first cold graph request exceeded the smoke client's
+  ten-second limit. With a longer graph-specific timeout, the new clean
+  copy passed web, plotting, terminal and pytest laboratory checks. The
+  interactive terminal also passed a practice and reset walkthrough.
+- All five Moulinette sizes passed offline. Figure regeneration ran twice
+  against a copy of the historical report and preserved its bytes. The new
+  [evaluation export protocol](moulinette.md#conversational-pilot) records
+  difficulty and family strata, paired contrasts and failure types.
+- The prior live quota stop remains unverified for recovery. No direct Groq
+  credential or installed Ollama model was available for the final
+  screening. Candidate accuracy, token savings, live tutoring behavior
+  and explanation quality remain pending. Complete the authorized bounded
+  pilots, independent mathematical review and a fresh-clone hosted solve
+  before release acceptance.
+
+The reproducibility outputs are under `runs/final-tutor-efficiency/`.
+`efficiency.svg` and `efficiency.json` describe the genuine archived
+pilot. `payload-replay.svg` and `payload-replay.json` describe a local
+transport interception with no provider dispatch. The replay reproduced
+median request sizes of 9,761 versus 4,653.5 bytes in C and 12,746.5 versus
+7,760.5 bytes in D. The evaluation denominators are 24/32 numerical
+agreement, 24/27 selective agreement and 27/32 coverage.
+
+Final gates reported 632 Python tests, 96 subtests and six Worker tests
+passing. Strict type checking, Flake8, Ruff, formatting, the offline
+benchmark, Moulinette checks, secret scan, Git diff check and Wrangler dry
+build passed. The curated dataset and Worker configuration had no diff.
+
+## Local Ollama launcher verification
+
+`make run-local` served the web app with `qwen3.5:4b` and only the Ollama
+profile. The system daemon had an empty model list, so the launcher started
+Ollama 0.40.21 from the user cache with cloud disabled. `make local-setup`
+checked the installed tag. The web API rejected the gateway profile and the
+managed Ollama port closed on Ctrl+C. The launcher used the installed weights.
+
+On the i7-8665U with four inference threads and CPU-only execution, the
+checked probability of rolling 5 or 6 on a fair six-sided die was `1/3`.
+The cold JSON request took 170.52 s, including approximately 20.01 s to
+start the inference runner. Ollama processed 576 prompt and 73 output tokens.
+An identical request through the conversation endpoint took 39.98 s and
+reused the prompt cache. The explicit combination case returned `220` in
+0.15 s with zero LLM requests. The earlier profile timed out on the cold
+case. These measurements cover a single model-driven exercise and the exact
+counting path. [Local run artifacts](../runs/local-ollama-cpu/)
+
+The locked suite passed 638 tests and 96 subtests. Strict mypy, Flake8,
+Ruff lint and formatting, the 24-question offline benchmark audit, and
+`git diff --check` passed. The laboratory regression now waits on its
+worker with a bounded join after its ten-second poll failed during CPU
+inference.
+
+On 122 primary development questions, the local retrieval profile averaged
+70.77% linked-tool recall and 59.97% concept recall, compared with 52.60%
+and 74.59% for the previous standard BM25 packing. Mean context units fell
+from 1,560 to 1,156. This guided the local preset. A controlled model comparison,
+independent review, frozen held-out evidence and the public release gates
+remain pending. [Local runbook](moulinette.md#model-efficiency-protocol)
+
+The seed-42 Moulinette screen reached its four-request cap and retained its
+checkpoint. All four arms used `ML-compose-event-complement-space-0000`,
+whose independent key is `1/2`. A and B agreed numerically. C and D each
+returned a plan that failed text validation, before any math tool could run.
+
+| Arm | Numerical outcome | Inference seconds | Prompt tokens | Output tokens |
+| --- | --- | ---: | ---: | ---: |
+| A · Model | `0.5` | 65.77 | 208 | 82 |
+| B · Notes | `1/2` | 199.86 | 335 | 155 |
+| C · Tools | Plan rejected | 229.15 | 517 | 279 |
+| D · Notes and tools | Plan rejected | 176.45 | 637 | 73 |
+
+This is a paired check on one development exercise. Inspect the raw local
+responses on a bounded replay to locate the empty fields before selecting
+the candidate for the larger experiment. [Checkpoint and next steps](PROGRESS.md#local-first-acceptance-plan)

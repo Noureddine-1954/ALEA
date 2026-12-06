@@ -1,11 +1,14 @@
 """Controlled retrieval, planning, validation and deterministic execution."""
 
 import hashlib
+import json
 import math
+import re
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 from time import monotonic
 from types import UnionType
@@ -41,7 +44,7 @@ from alea.registry import TOOL_REGISTRY, Result, Tool, ToolRegistry
 from alea.retrieval import RetrievalResult, retrieve
 from alea.retrieval.corpus import Concept
 from alea.retrieval.fit import read_ranker
-from alea.settings import Backend, Settings
+from alea.settings import Backend, MathSettings, Settings
 
 if TYPE_CHECKING:
     from alea.solution import Solution
@@ -131,6 +134,8 @@ class Answer:
     ranking_fallback: str | None = None
     outcomes: tuple[Outcome, ...] = ()
     diagnostic: dict[str, object] | None = None
+    tutor_state: str = ""
+    context_turns: int = 0
 
     def solution(self) -> "Solution":
         from alea.solution_adapter import from_answer
@@ -227,6 +232,19 @@ def _verify(
                 raise MathLimitError("Exact value exceeds output limit")
 
 
+@lru_cache(maxsize=128)
+def _verified_count(
+    name: str, version: int, n: int, k: int, math_limits: MathSettings, result_bits: int
+) -> Result:
+    tool = TOOL_REGISTRY[name]
+    if tool.version != version:
+        raise VerificationError("Counting tool version changed")
+    args: dict[str, object] = {"n": n, "k": k}
+    value = tool.call(args, limits=math_limits)
+    _verify(name, value, args, result_bits, TOOL_REGISTRY)
+    return value
+
+
 def _execute(
     plan: Plan,
     sources: dict[str, Concept],
@@ -234,6 +252,8 @@ def _execute(
     answer: Answer,
     check_time: Callable[[], float],
     registry: Mapping[str, Tool],
+    *,
+    cache_count: bool = False,
 ) -> dict[str, Result]:
     """Run one validated plan with fresh intermediate values and a shared budget."""
     if len(plan.steps) + len(answer.trace) > settings.agent.max_tool_calls:
@@ -283,8 +303,25 @@ def _execute(
         )
         answer.trace.append(record)
         try:
-            value = tool.call(args, limits=settings.math)
-            _verify(tool.id, value, args, settings.agent.max_result_bits, registry)
+            n, k = args.get("n"), args.get("k")
+            if (
+                cache_count
+                and tool.id in {"combination", "arrangement"}
+                and tool is TOOL_REGISTRY[tool.id]
+                and type(n) is int
+                and type(k) is int
+            ):
+                value = _verified_count(
+                    tool.id,
+                    tool.version,
+                    n,
+                    k,
+                    settings.math,
+                    settings.agent.max_result_bits,
+                )
+            else:
+                value = tool.call(args, limits=settings.math)
+                _verify(tool.id, value, args, settings.agent.max_result_bits, registry)
         except (MathLimitError, VerificationError) as error:
             record.error = str(error)
             raise
@@ -301,6 +338,31 @@ def _execute(
     return values
 
 
+def _explicit_count_plan(request: Request) -> str | None:
+    """Recognize only explicit counts of distinct objects without replacement."""
+    match = re.fullmatch(
+        r"How many (unordered combinations|ordered arrangements) of ([0-9]{1,6}) "
+        r"from ([0-9]{1,6}) distinct objects without replacement\?",
+        request.question.strip(),
+        re.IGNORECASE,
+    )
+    if match is None:
+        return None
+    kind, draw, population = match.groups()
+    k, n = int(draw), int(population)
+    tool = "combination" if kind.lower() == "unordered combinations" else "arrangement"
+    if not 0 <= k <= n or not any(c.id == tool for c in request.context.tools):
+        return None
+    return json.dumps(
+        {
+            "status": "ready",
+            "assumptions": [],
+            "steps": [{"id": "count", "tool": tool, "args": {"n": n, "k": k}}],
+            "answer_ref": "count",
+        }
+    )
+
+
 def solve(
     question: str,
     settings: Settings,
@@ -315,12 +377,14 @@ def solve(
     history: tuple[Turn, ...] = (),
     balanced: bool = False,
     progress: Callable[[str], None] | None = None,
+    tutoring: bool = False,
 ) -> Answer:
     if policy not in {"verified", "experimental"}:
         raise ValueError("policy must be 'verified' or 'experimental'")
     registry = ToolRegistry(registry)
     if excluded_tools:
         registry = registry.excluding(excluded_tools)
+    automatic_provider = provider is None and context is None
     if provider is None:
         provider = (
             MockProvider()
@@ -365,6 +429,7 @@ def solve(
         )
         return answer
     history = bounded_history(history)
+    answer.context_turns = len(history)
     if context is None:
         if progress is not None:
             progress("retrieval")
@@ -446,10 +511,24 @@ def solve(
                 policy,
                 history,
                 progress,
+                tutoring,
             )
             raw = ""
             try:
-                raw = provider.generate(request)
+                local_plan = (
+                    _explicit_count_plan(request)
+                    if automatic_provider
+                    and settings.agent.deterministic_counting
+                    and settings.model.backend != Backend.MOCK
+                    and policy == "verified"
+                    and not history
+                    and attempt == 1
+                    else None
+                )
+                if local_plan is not None:
+                    raw = local_plan
+                else:
+                    raw = provider.generate(request)
                 check_time()
                 if progress is not None:
                     progress("validation")
@@ -504,7 +583,15 @@ def solve(
                     answer.modeling_source = Citation.from_concept(
                         sources[plan.grounding.source]
                     )
-                values = _execute(plan, sources, settings, answer, check_time, registry)
+                values = _execute(
+                    plan,
+                    sources,
+                    settings,
+                    answer,
+                    check_time,
+                    registry,
+                    cache_count=local_plan is not None,
+                )
                 if plan.outcomes and any(
                     part.answer_ref not in values for part in plan.outcomes
                 ):
@@ -514,6 +601,8 @@ def solve(
                 answer.answer_ref = plan.answer_ref
                 selected = next(s.tool for s in plan.steps if s.id == plan.answer_ref)
                 answer.probability = registry[selected].result_kind == "probability"
+                if local_plan is not None:
+                    answer.provider, answer.model = "deterministic", ""
                 answer.status = "solved"
                 return answer
             except VerificationError as error:

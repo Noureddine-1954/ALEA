@@ -1,4 +1,4 @@
-.PHONY: setup install configure remove-key run web cli demo test lint lint-strict benchmark graphs doctor clean help environment moulinette moulinette-test moulinette-evaluate moulinette-resume moulinette-graphs
+.PHONY: setup install configure remove-key run web cli demo test lint lint-strict benchmark graphs doctor clean help environment moulinette moulinette-test moulinette-evaluate moulinette-resume moulinette-graphs local-setup run-local model-benchmark
 
 UV_CACHE_DIR ?= $(CURDIR)/.uv-cache
 MPLCONFIGDIR ?= $(CURDIR)/.cache/matplotlib
@@ -7,6 +7,8 @@ ALEA = uv run --locked --offline --extra visualization
 MOULINETTE_SIZE ?= 8
 MOULINETTE_SEED ?= 42
 MOULINETTE_PROFILE ?= groq
+OLLAMA_MODEL ?= qwen3.5:4b
+export OLLAMA_MODEL
 MOULINETTE_OUTPUT ?= runs/moulinette-live-$(MOULINETTE_SIZE)
 MOULINETTE_CASES = runs/moulinette-diverse-$(MOULINETTE_SIZE).jsonl
 MOULINETTE_PER_CHAPTER_8 = 2
@@ -59,6 +61,14 @@ lint-strict: ## Check strict typing and Flake8.
 benchmark: ## Audit the reference dataset and pilot selection entirely offline.
 	@$(ALEA) python -m alea.evaluation.run --profile mock --dataset reference-v1 --pilot --audit
 
+local-setup: ## Check the installed Ollama model using the local launcher.
+	@$(ALEA) python -m alea.evaluation.workspace --local --check --set model.id "$$OLLAMA_MODEL" $(ARGS)
+
+run-local: ## Launch ALEA offline with an installed Ollama model.
+	@$(ALEA) python -m alea.evaluation.workspace --local --set model.id "$$OLLAMA_MODEL" $(ARGS)
+
+model-benchmark: moulinette-evaluate ## Screen a candidate with the default eight-case A-D pilot.
+
 moulinette: environment ## Generate the balanced offline corpus (MOULINETTE_SIZE=8,100,500,1000,5000).
 	@test -n "$(MOULINETTE_PER_CHAPTER)" || { printf '%s\n' 'Choose MOULINETTE_SIZE=8, 100, 500, 1000 or 5000.'; exit 2; }
 	@$(ALEA) python -m alea.evaluation.moulinette "$(MOULINETTE_CASES)" --seed $(MOULINETTE_SEED) --per-chapter $(MOULINETTE_PER_CHAPTER)
@@ -66,21 +76,21 @@ moulinette: environment ## Generate the balanced offline corpus (MOULINETTE_SIZE
 moulinette-test: environment ## Verify every Moulinette family and staged corpus offline.
 	@$(ALEA) python -m pytest -q tests/test_moulinette.py $(ARGS)
 
-moulinette-evaluate: environment ## Run an authorized A-D campaign (requires AUTHORIZE=1 and reviewed quota).
-	@test "$(AUTHORIZE)" = 1 || { printf '%s\n' 'Remote inference requires explicit confirmation: add AUTHORIZE=1 after reviewing quota.'; exit 2; }
+moulinette-evaluate: $(if $(filter ollama,$(MOULINETTE_PROFILE)),,environment) ## Run an A-D campaign (remote requires AUTHORIZE=1 and reviewed quota).
+	@test "$(MOULINETTE_PROFILE)" = ollama || test "$(AUTHORIZE)" = 1 || { printf '%s\n' 'Remote inference requires explicit confirmation: add AUTHORIZE=1 after reviewing quota.'; exit 2; }
 	@test -n "$(MOULINETTE_PER_CHAPTER)" || { printf '%s\n' 'Choose MOULINETTE_SIZE=8, 100, 500, 1000 or 5000.'; exit 2; }
 	@test -f "$(MOULINETTE_CASES)" || { printf '%s\n' 'Generate the matching cases first with make moulinette.'; exit 2; }
-	@$(ALEA) python -m alea.evaluation.moulinette "$(MOULINETTE_CASES)" --profile "$(MOULINETTE_PROFILE)" --seed $(MOULINETTE_SEED) --per-chapter $(MOULINETTE_PER_CHAPTER) --output "$(MOULINETTE_OUTPUT)" --authorize-inference
+	@$(ALEA) python -m alea.evaluation.moulinette "$(MOULINETTE_CASES)" --profile "$(MOULINETTE_PROFILE)" --seed $(MOULINETTE_SEED) --per-chapter $(MOULINETTE_PER_CHAPTER) --output "$(MOULINETTE_OUTPUT)" $(if $(filter 1,$(AUTHORIZE)),--authorize-inference) $(ARGS)
 
-moulinette-resume: environment ## Resume the same authorized campaign checkpoint (requires AUTHORIZE=1).
-	@test "$(AUTHORIZE)" = 1 || { printf '%s\n' 'Resuming remote inference requires explicit confirmation: add AUTHORIZE=1.'; exit 2; }
+moulinette-resume: $(if $(filter ollama,$(MOULINETTE_PROFILE)),,environment) ## Resume an A-D campaign (remote requires AUTHORIZE=1).
+	@test "$(MOULINETTE_PROFILE)" = ollama || test "$(AUTHORIZE)" = 1 || { printf '%s\n' 'Resuming remote inference requires explicit confirmation: add AUTHORIZE=1.'; exit 2; }
 	@test -f "$(MOULINETTE_CASES)" || { printf '%s\n' 'The matching case file is missing; regenerate it with the original seed.'; exit 2; }
 	@test -d "$(MOULINETTE_OUTPUT)" || { printf '%s\n' 'The campaign output/checkpoint directory does not exist.'; exit 2; }
-	@$(ALEA) python -m alea.evaluation.moulinette "$(MOULINETTE_CASES)" --profile "$(MOULINETTE_PROFILE)" --seed $(MOULINETTE_SEED) --per-chapter $(MOULINETTE_PER_CHAPTER) --output "$(MOULINETTE_OUTPUT)" --authorize-inference --resume
+	@$(ALEA) python -m alea.evaluation.moulinette "$(MOULINETTE_CASES)" --profile "$(MOULINETTE_PROFILE)" --seed $(MOULINETTE_SEED) --per-chapter $(MOULINETTE_PER_CHAPTER) --output "$(MOULINETTE_OUTPUT)" $(if $(filter 1,$(AUTHORIZE)),--authorize-inference) $(ARGS) --resume
 
 moulinette-graphs: environment ## Regenerate Moulinette SVG graphs from a completed run (MOULINETTE_OUTPUT=...).
 	@test -f "$(MOULINETTE_OUTPUT)/results.json" || { printf '%s\n' 'No completed results.json at MOULINETTE_OUTPUT.'; exit 2; }
-	@$(ALEA) python -c 'from pathlib import Path; from alea.evaluation.moulinette import figures; figures(Path("$(MOULINETTE_OUTPUT)"), "ALEA Moulinette")'
+	@$(ALEA) python -c 'from pathlib import Path; import sys; from alea.evaluation.moulinette import figures; figures(Path(sys.argv[1]), Path(sys.argv[1]).name)' "$(MOULINETTE_OUTPUT)"
 
 graphs: ## Render scripted normal density and distribution graphs.
 	@$(ALEA) alea solve --profile mock --demo normal --graphs --sample-graphs --graph-format png --graph-format svg $(ARGS)

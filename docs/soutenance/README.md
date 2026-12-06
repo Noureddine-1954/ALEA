@@ -68,8 +68,9 @@ La vérification historique de Phase B recensait 60 outils et 61 fiches
 provisoires et rapportait 94,64 % de rappel à k=1. Avec le corpus et le
 classement du gel actuel, le même diagnostic de 28 questions de
 développement donne 91,07 % à k=1 et 100 % à k=4. Ces taux mesurent le
-rappel des sources. La réussite mathématique, la latence et la consommation
-du modèle réel restent à mesurer.
+rappel des sources. Le lancement local a été vérifié avec Qwen 3.5 4B.
+La comparaison appariée et la revue mathématique restent à compléter.
+[Mesures du lancement local](../FINAL_STATUS.md#local-ollama-launcher-verification)
 
 ## Démonstration
 
@@ -164,3 +165,19 @@ uv run --locked --offline alea solve --profile mock --demo biased --format json
 
 Les valeurs observées sont 1/3, 56, 8/9 et une densité d’environ 0,398942.
 Pour le dé biaisé, le solveur demande les probabilités manquantes.
+
+## Séquence de tutorat hors ligne
+
+Lancer `make run ARGS='--profile mock'` et choisir le français. Demander
+« Explique-moi la loi binomiale », puis « Donne-moi un exemple »,
+« Et si on répète l’expérience 11 fois ? », « Pourquoi cette formule ? »
+et « Une autre méthode ? ». Proposer ensuite « Donne-moi un exercice sur
+la loi binomiale sans correction », demander deux indices et soumettre
+une fraction. Changer de chapitre pour montrer que les hypothèses de
+l’exercice ne sont plus actives.
+
+Ces tours montrent les explications locales et le calcul mathématique
+vérifié. Pour les formulations inédites confiées au fournisseur, utiliser
+le [pilote conversationnel séparé](../moulinette.md#conversational-pilot)
+quand l’accès est autorisé. Présenter la courbe et le tableau réels du
+pilote archivé avec leurs effectifs et le statut de revue.

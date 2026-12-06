@@ -292,3 +292,16 @@ filenames. [Visualization guide](visualization.md)
 - Normalize the HTTP provider's name to a plain string where it enters the
   strict v1.0 solution codec. The provider ID value and wire protocol stay
   compatible with existing profiles.
+
+## Local CPU launch
+
+- Use the installed Ollama model on loopback. When the configured daemon lacks
+  the tag, start a session-owned daemon from the user's cache with one active
+  model, one concurrent generation and cloud features disabled. Keep the
+  startup check metadata-only so the model loads on the first inference.
+- Use a short Ollama-specific planner prompt and compact formula evidence.
+  Retain six tool candidates and two notes after the development retrieval
+  comparison. Keep full provenance in solution 1.0 and keep resource masks
+  in the independent evaluator.
+- The explicit counting parser produces one plan attempt and zero inference
+  requests. Its verified trace remains a valid solution 1.0 artifact.

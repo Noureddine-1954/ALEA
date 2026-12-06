@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from time import monotonic
 
@@ -12,8 +12,9 @@ from alea.agent.http_provider import ChatProvider
 from alea.config import load_settings
 from alea.conversation import Turn, followup_history
 from alea.diagnostics import diagnose
-from alea.settings import Backend
+from alea.settings import Backend, Settings
 from alea.solution_adapter import exercise_from_answer
+from alea.tutor import tutor_reply
 
 COINS = (
     Turn("La probabilité de tomber sur pile ou face", "1"),
@@ -80,10 +81,63 @@ CASES = (
 )
 
 
+def tutor_pilot(settings: Settings) -> int:
+    """One bounded conversational sequence, separate from paired A–D trials."""
+    settings = replace(
+        settings,
+        agent=replace(settings.agent, max_model_calls=1, max_retries=0),
+        model=replace(settings.model, rate_limit_retries=0),
+    )
+    turns: list[Turn] = []
+    provider = ChatProvider(settings)
+    questions = (
+        "Bonjour !",
+        "Qui es-tu ?",
+        "Explique-moi la loi binomiale.",
+        "Donne-moi un exemple.",
+        "Et si on répète l’expérience 11 fois ?",
+        "Quels rôles jouent l’indépendance et la probabilité constante "
+        "dans la dérivation ?",
+        "Quelle est la probabilité d’obtenir exactement deux succès ?",
+        FOLLOWUP.question,
+        "Et la probabilité d’en obtenir au moins deux ?",
+    )
+    for number, question in enumerate(questions, 1):
+        before = len(provider.calls)
+        began = monotonic()
+        answer = tutor_reply(question, settings, tuple(turns), provider=provider)
+        summary = answer_summary(answer)
+        turns.append(Turn(question, summary, answer.tutor_state))
+        print(
+            json.dumps(
+                {
+                    "protocol": "production-tutor-screening",
+                    "turn": number,
+                    "question": question,
+                    "status": answer.status,
+                    "source": answer.provider,
+                    "history_turns": answer.context_turns,
+                    "elapsed_seconds": monotonic() - began,
+                    "calls": [asdict(call) for call in provider.calls[before:]],
+                    "diagnostic": answer.diagnostic,
+                    "checked_summary": summary,
+                    "presentation": explanation(answer, settings.app.language),
+                    "review": "pending",
+                },
+                ensure_ascii=False,
+            ),
+            flush=True,
+        )
+        if answer.status == "backend_unavailable":
+            return 3
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default="groq")
     parser.add_argument("--allow-network", action="store_true")
+    parser.add_argument("--tutor-pilot", action="store_true")
     parser.add_argument("--case", choices=[row[0] for row in CASES], action="append")
     parser.add_argument(
         "--forward-history",
@@ -102,10 +156,16 @@ def main() -> int:
     )
     if settings.model.backend == Backend.MOCK:
         parser.error("Select a real inference profile.")
+    if args.tutor_pilot and (args.case or args.forward_history):
+        parser.error("The tutor pilot uses its own fixed conversation.")
+    if settings.model.backend == Backend.OPENAI_COMPATIBLE and not args.allow_network:
+        parser.error("Remote pilots require explicit --allow-network.")
     probe = diagnose(settings, auth_only=True)
     print(json.dumps({"probe": probe}, ensure_ascii=False), flush=True)
     if probe["status"] != "solved":
         return 3
+    if args.tutor_pilot:
+        return tutor_pilot(settings)
     for identifier, question, turns in CASES:
         if args.case and identifier not in args.case:
             continue

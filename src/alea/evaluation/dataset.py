@@ -34,6 +34,7 @@ class Case:
     target_tool: str | None
     arguments: dict[str, object] | None
     clarification: tuple[tuple[str, ...], ...]
+    difficulty: str | None = None
 
 
 def _text(value: object) -> str:
@@ -103,6 +104,7 @@ def load_cases(path: Path) -> tuple[str, list[Case]]:
                 tool,
                 cast("dict[str, object] | None", arguments),
                 criteria,
+                _text(row["difficulty"]) if row.get("difficulty") else None,
             )
         )
     if not cases:

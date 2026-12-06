@@ -6,15 +6,8 @@ Existing profile preferences, `ALEA_PROFILE` and explicit `--profile`
 continue to take precedence. The gateway profile does not read or send a
 client credential.
 
-**Deployment status.** No authorized Cloudflare account, fresh Groq
-deployment secret or verified Worker URL was available during implementation.
-The release endpoint in `config/profiles/gateway.toml` is empty and the
-profile returns an actionable unavailable message. To use a separately
-authorized deployment before the maintainer publishes the URL:
-
-```sh
-make run ARGS='--set model.base_url https://YOUR_WORKER_HOST/v1'
-```
+The default Worker URL is configured in `config/profiles/gateway.toml`.
+The operator steps below apply to a fresh deployment or a planned update.
 
 The Worker and Groq receive prompts, including allowed course excerpts and
 relevant conversation context when those resources are enabled. Only public

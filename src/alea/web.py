@@ -5,6 +5,7 @@ import base64
 import json
 import re
 from collections.abc import Callable, Mapping
+from contextlib import nullcontext
 from dataclasses import replace
 from fractions import Fraction
 from http import HTTPStatus
@@ -15,14 +16,14 @@ from tempfile import TemporaryDirectory
 from typing import Protocol, cast
 from uuid import uuid4
 
-from alea.agent import solve
 from alea.agent.explain import answer_summary, explanation
 from alea.agent.plans import decode_json
 from alea.agent.provider import DEMO_FOLLOWUPS, DEMO_QUESTIONS
 from alea.agent.render import render
 from alea.config import load_settings
-from alea.conversation import followup_history, read_history
+from alea.conversation import read_history
 from alea.lab import Job, Lab, verification
+from alea.local_runtime import local_ollama
 from alea.reasoning.artifact import digest_field, object_fields, observe_configured
 from alea.reasoning.plots import beta_density, loss_endpoints, reliability_points
 from alea.reasoning.probability import Beta
@@ -38,6 +39,7 @@ from alea.retrieval.corpus import load_corpus
 from alea.settings import Backend, Language, Settings
 from alea.solution import Approximation, Distribution, Finite, Table, magnitude
 from alea.solution_adapter import exercise_from_answer
+from alea.tutor import tutor_reply, wants_graph
 from alea.visualization import export
 
 MAX_BODY = 64_000
@@ -237,7 +239,7 @@ def solve_request(
     except (ValueError, TypeError) as error:
         raise InvalidBrowserInput("Choose French or English.") from error
     try:
-        history = followup_history(question, read_history(request.get("history", [])))
+        turns = read_history(request.get("history", []))
     except ValueError as error:
         raise InvalidBrowserInput(str(error)) from error
     options = request.get("options", {})
@@ -291,17 +293,25 @@ def solve_request(
         reasoning=replace(settings.reasoning, observe=reasoning),
     )
     registry = TOOL_REGISTRY if request["tools"] else ToolRegistry({})
-    answer = solve(
+    answer = tutor_reply(
         question,
         settings,
+        turns,
         include_knowledge=request["knowledge"],
         registry=registry,
-        history=history,
         balanced=balanced,
         policy=policy,
         progress=progress,
     )
     payload = cast(dict[str, object], json.loads(render(answer, structured=True)))
+    if answer.provider == "tutor":
+        payload["display"] = payload["message"]
+        payload["context_summary"] = answer_summary(answer)
+        payload["conversation"] = {
+            "used_turns": answer.context_turns,
+            "profile": profile,
+        }
+        return payload
     solution = answer.solution()
     payload["solution_json"] = solution.dumps()
     payload["display"] = explanation(answer, language)
@@ -326,7 +336,7 @@ def solve_request(
             "rows": [[_display_cell(cell) for cell in row] for row in rows[:40]],
             "total": len(rows),
         }
-    payload["conversation"] = {"used_turns": len(history), "profile": profile}
+    payload["conversation"] = {"used_turns": answer.context_turns, "profile": profile}
     observation = observe_configured(
         answer,
         settings,
@@ -336,11 +346,11 @@ def solve_request(
             and corrections
             and policy == "verified"
             and not balanced
-            and not history
+            and not answer.context_turns
         ),
     )
     payload["reasoning"] = json.loads(observation.dumps())
-    if request["graphs"]:
+    if (request["graphs"] or wants_graph(question)) and answer.provider != "tutor":
         try:
             settings.evaluation.output_dir.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(
@@ -653,6 +663,8 @@ def main(
     parser.add_argument("--config", type=Path)
     parser.add_argument("--profile")
     parser.add_argument("--allow-profile", action="append", default=[])
+    parser.add_argument("--local", action="store_true", help="Serve only local Ollama")
+    parser.add_argument("--check", action="store_true", help="Check the local model")
     parser.add_argument("--reviewed-report", type=Path)
     parser.add_argument("--calibration-report", type=Path)
     parser.add_argument("--set", action="append", nargs=2, default=[])
@@ -660,11 +672,15 @@ def main(
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error("Choose a port from 1024 through 65535")
+    if args.local and (args.profile not in (None, "ollama") or args.allow_profile):
+        parser.error("Local launch only supports the Ollama profile.")
+    if args.check and not args.local:
+        parser.error("--check requires --local.")
     laboratory = Lab()
     try:
         settings = load_settings(
             args.config,
-            profile=args.profile,
+            profile="ollama" if args.local else args.profile,
             default_profile=default_profile,
             overrides=dict(args.set),
         )
@@ -681,20 +697,28 @@ def main(
             for name in args.allow_profile
             if name != settings.profile
         }
-        with ThreadingHTTPServer(
-            ("127.0.0.1", args.port),
-            handler_for(
-                settings,
-                args.port,
-                reviewed=reviewed,
-                calibration=calibration,
-                profiles=profiles,
-                lab=laboratory,
-                prepare_campaign=prepare_campaign,
-            ),
-        ) as server:
-            print(f"ALEA · http://127.0.0.1:{args.port}", flush=True)
-            server.serve_forever()
+        runtime = local_ollama(settings) if args.local else nullcontext(settings)
+        with runtime as active:
+            if args.local:
+                print(
+                    f"Ollama · {active.model.id} · {active.model.base_url}", flush=True
+                )
+            if args.check:
+                return 0
+            with ThreadingHTTPServer(
+                ("127.0.0.1", args.port),
+                handler_for(
+                    active,
+                    args.port,
+                    reviewed=reviewed,
+                    calibration=calibration,
+                    profiles=profiles,
+                    lab=laboratory,
+                    prepare_campaign=prepare_campaign,
+                ),
+            ) as server:
+                print(f"ALEA · http://127.0.0.1:{args.port}", flush=True)
+                server.serve_forever()
     except KeyboardInterrupt:
         laboratory.close()
         return 0

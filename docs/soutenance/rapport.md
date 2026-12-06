@@ -184,3 +184,31 @@ bleues donne P(X ≥ 3) = (840 + 420 + 56)/2002 = 94/143. Les exercices utilisé
 en développement et les retours manuels ne constituent pas des observations
 indépendantes du jeu de test. Le dernier contrôle d’accès Groq s’est arrêté
 localement faute de clé autorisée disponible.
+
+## Tutoriel et évaluation de la conversation
+
+Le mode tuteur présente les définitions, des exemples et des exercices
+guidés. Pour la loi binomiale, l’élève peut changer le nombre d’essais
+tout en conservant la probabilité de succès et l’événement demandé.
+L’énumération des suites binaires offre une seconde démonstration sur
+les petits cas. Les indices restent progressifs. La correction compare
+une réponse rationnelle exacte au résultat vérifié.
+
+Le pilote du tuteur est distinct de l’ablation A–D. Le modèle est évalué
+sur l’accord numérique, la couverture et la consommation rapportée.
+La revue du choix des hypothèses et de l’explication reste indépendante.
+Dans le pilote GPT-OSS 120B archivé, 24 essais sur 32 correspondaient à
+la cible numérique et 27 essais ont donné une réponse. Les huit
+interruptions supplémentaires ont une consommation inconnue. Le rejeu
+hors ligne de la planification compacte mesure la taille des requêtes.
+La comparaison des jetons et de l’accord numérique des candidats demande
+des essais appariés et une revue des réponses.
+
+`make run-local` fait fonctionner la même chaîne de validation avec
+Qwen 3.5 4B installé et un service Ollama sur la boucle locale. Sur le
+portable i7-8665U, le calcul vérifié de la probabilité d’obtenir 5 ou 6
+avec un dé équilibré a donné 1/3 après 170,52 s au premier appel et
+39,98 s lors d’une répétition identique. Le calcul déterministe de
+C(12,3) a donné 220 en 0,15 s sans faire appel au modèle. Ces mesures
+illustrent le coût du chargement et de l’inférence sur CPU.
+[Vérification du lancement local](../FINAL_STATUS.md#local-ollama-launcher-verification)

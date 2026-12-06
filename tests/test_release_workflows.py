@@ -2,7 +2,6 @@
 
 import io
 import json
-import time
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
@@ -76,14 +75,12 @@ def test_verification_runs_actual_tests() -> None:
     with pytest.raises(ValueError, match="listed"):
         verification("python --version")
     lab.start("verification", verification("math"))
-    for _ in range(200):
-        snapshot = lab.snapshot()
-        if snapshot["state"] != "running":
-            break
-        time.sleep(0.05)
-    else:
-        lab.cancel()
+    assert lab.worker is not None
+    lab.worker.join(timeout=60)
+    if lab.worker.is_alive():
+        lab.close()
         pytest.fail("Math verification did not finish")
+    snapshot = lab.snapshot()
     assert snapshot["state"] == "finished" and snapshot["exit_code"] == 0
     summary: Any = snapshot["summary"]
     assert summary["collected"] > 0 and summary["counts"]["passed"] > 0

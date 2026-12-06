@@ -9,9 +9,11 @@ from unittest.mock import MagicMock
 import pytest
 
 from alea.agent import solve
-from alea.agent.provider import BIASED, LOSS, WIN
+from alea.agent.http_provider import ChatProvider
+from alea.agent.provider import BIASED, LOSS, WIN, Request
 from alea.cli import main
 from alea.config import load_settings
+from alea.retrieval import retrieve
 from alea.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -329,14 +331,14 @@ def test_retry_after_respects_explicit_rate_limit_budget(
     settings = replace(REMOTE, model=replace(REMOTE.model, rate_limit_retries=1))
     rejected = response("unavailable", status=429)
     rejected.getheader.return_value = "1"
-    waits: list[int] = []
+    waits: list[float] = []
     monkeypatch.setattr("alea.agent.http_provider.sleep", waits.append)
     factory = mock_connection(
         monkeypatch, settings, rejected, response(json.dumps(PLAN))
     )
     answer = solve(LOSS, settings)
     assert answer.status == "solved"
-    assert factory.call_count == 2 and waits == [1]
+    assert factory.call_count == 2 and len(waits) == 1 and 1 <= waits[0] <= 1.25
     assert answer.attempts == 1
 
 
@@ -420,8 +422,8 @@ def test_retry_wait_is_recorded_separately_from_inference(
     monkeypatch.setattr(ChatProvider, "_request", request)
     assert provider.complete("Respond in JSON", "Exercise", {}) == "{}"
     [call] = provider.calls
-    assert call.seconds == 0.5
-    assert call.retry_wait_seconds == 2
+    assert call.seconds == pytest.approx(0.5)
+    assert 2 <= call.retry_wait_seconds <= 2.25
     assert call.transport_attempts == 2
 
 
@@ -487,3 +489,154 @@ def test_daily_quota_reports_recovery_without_retrying(
     assert answer.diagnostic is not None
     assert answer.diagnostic["retry_after_seconds"] == 72_000
     factory.assert_called_once()
+
+
+def test_native_ollama_schema_and_accounting(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = load_settings(profile="ollama", environ={})
+    provider = ChatProvider(settings)
+
+    def native_request(
+        self: ChatProvider,
+        method: str,
+        resource: str,
+        timeout: float,
+        body: bytes | None = None,
+    ) -> bytes:
+        assert method == "POST" and resource == "/api/chat"
+        assert body is not None
+        payload = json.loads(body)
+        assert payload["think"] is False and payload["stream"] is False
+        assert payload["format"] == {"type": "object"}
+        assert payload["options"]["num_ctx"] == 8192
+        assert payload["options"]["num_predict"] == 1024
+        assert payload["options"]["num_thread"] == settings.model.threads
+        assert "reasoning_effort" not in payload and "max_tokens" not in payload
+        return json.dumps(
+            {
+                "done": True,
+                "done_reason": "stop",
+                "model": "qwen3.5:4b",
+                "message": {"content": "{}"},
+                "prompt_eval_count": 21,
+                "eval_count": 8,
+                "eval_duration": 2_000_000_000,
+            }
+        ).encode()
+
+    monkeypatch.setattr(ChatProvider, "_request", native_request)
+    assert provider.complete("system", "question", {"type": "object"}) == "{}"
+    [call] = provider.calls
+    assert (call.prompt_tokens, call.completion_tokens) == (21, 8)
+    assert call.generation_tokens_per_second == 4
+
+
+def test_ollama_tags_exclude_cloud_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = load_settings(profile="ollama", environ={})
+
+    def tags(self: ChatProvider, method: str, resource: str, timeout: float) -> bytes:
+        assert (method, resource, timeout) == ("GET", "/api/tags", 1)
+        return (
+            b'{"models":[{"name":"qwen3.5:4b","digest":"local-digest"},'
+            b'{"name":"workshop:latest","digest":"alias","remote_model":"cloud"}]}'
+        )
+
+    monkeypatch.setattr(ChatProvider, "_request", tags)
+    assert ChatProvider(settings).ollama_models(timeout=1) == {
+        "qwen3.5:4b": "local-digest"
+    }
+
+
+def test_compact_ollama_notes_preserve_formula_and_resource_mask(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = load_settings(profile="ollama", environ={})
+    context = retrieve(WIN, settings.rag)
+    assert context.hits and all(hit.concept.formula for hit in context.hits)
+    complete = MagicMock(return_value='{"plan":{}}')
+    monkeypatch.setattr(ChatProvider, "complete", complete)
+    for include_notes in (True, False):
+        provider = ChatProvider(settings, include_notes=include_notes)
+        assert provider.generate(Request(WIN, context, 1, "")) == "{}"
+        instructions, content, *_ = complete.call_args.args
+        assert instructions.startswith("Return ALEA JSON.")
+        notes = json.loads(content)["notes"]
+        assert notes == (
+            [
+                {
+                    "id": hit.concept.source_id,
+                    "title": hit.concept.title,
+                    "verification": hit.concept.verification,
+                    "applicability": hit.concept.applicability,
+                    "formula": hit.concept.formula,
+                }
+                for hit in context.hits
+            ]
+            if include_notes
+            else []
+        )
+
+
+def test_explicit_counting_uses_local_validated_execution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = replace(REMOTE, agent=replace(REMOTE.agent, deterministic_counting=True))
+    question = (
+        "How many unordered combinations of 3 from 12 distinct objects "
+        "without replacement?"
+    )
+    factory = mock_connection(monkeypatch, settings)
+    answer = solve(question, settings)
+    assert answer.result == 220
+    assert answer.attempts == 1
+    assert answer.solution().provider == "deterministic"
+    assert answer.solution().steps[0].attempt == 1
+    factory.assert_not_called()
+
+
+def test_daily_quota_does_not_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = replace(REMOTE, model=replace(REMOTE.model, rate_limit_retries=2))
+    rejected = response("", status=429)
+    rejected.getheader.return_value = "1"
+    rejected.read.return_value = b'{"error":{"message":"Tokens per day exceeded"}}'
+    factory = mock_connection(monkeypatch, settings, rejected)
+    answer = solve(LOSS, settings)
+    assert answer.status == "backend_unavailable"
+    factory.assert_called_once()
+
+
+def test_groq_low_effort_uses_direct_capability(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = load_settings(
+        profile="groq",
+        environ={},
+        overrides={"model.reasoning_effort": "low", "model.max_output_tokens": "256"},
+    )
+    envelope = {
+        "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
+        "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "completion_tokens_details": {"reasoning_tokens": 10},
+        },
+    }
+
+    def request(
+        self: ChatProvider,
+        method: str,
+        resource: str,
+        timeout: float,
+        body: bytes | None = None,
+    ) -> bytes:
+        assert body is not None
+        payload = json.loads(body)
+        assert payload["reasoning_effort"] == "low"
+        assert payload["max_tokens"] == 256
+        assert payload["stream"] is False
+        return json.dumps(envelope).encode()
+
+    monkeypatch.setattr(ChatProvider, "_request", request)
+    provider = ChatProvider(settings)
+    assert provider.complete("system", "exercise", {}) == "{}"
+    [call] = provider.calls
+    assert call.reasoning_tokens == 10

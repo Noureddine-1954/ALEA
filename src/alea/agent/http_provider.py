@@ -6,8 +6,12 @@ import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from importlib.resources import files
+from math import ceil
 from pathlib import Path
+from random import uniform
 from time import monotonic, sleep
 from urllib.parse import urlsplit
 
@@ -16,8 +20,8 @@ from alea.agent.provider import ProviderError, Request
 from alea.agent.schema import plan_schema
 from alea.credentials import read_token, valid_token
 from alea.mathematics.validation import MathLimitError
-from alea.retrieval import evidence
-from alea.settings import Backend, Settings, StructuredOutput
+from alea.retrieval import RetrievalResult, evidence
+from alea.settings import Backend, ModelSettings, Settings, StructuredOutput
 
 MAX_ERROR_BYTES = 65536
 GATEWAY_UNCONFIGURED = (
@@ -43,6 +47,13 @@ class RateLimited(ProviderError):
             and retry_after.isdecimal()
             else None
         )
+        if self.delay is None and retry_after and len(retry_after) <= 64:
+            try:
+                date = parsedate_to_datetime(retry_after)
+                self.delay = max(0, ceil((date - datetime.now(UTC)).total_seconds()))
+            except (ValueError, TypeError, OverflowError):
+                pass
+        self.exhausted = bool(diagnostic and diagnostic.get("quota_exhausted"))
         if self.delay is not None and self.delay > 86_400:
             self.delay = None
         if diagnostic is not None:
@@ -138,6 +149,72 @@ def _rejection(response: http.client.HTTPResponse) -> dict[str, object]:
         else None,
         "code": code if isinstance(code, str) and code in codes else None,
         "message": message,
+        **(
+            {"quota_exhausted": True}
+            if status == 429
+            and (
+                code == "insufficient_quota"
+                or provider_type == "insufficient_quota"
+                or isinstance(provider_message, str)
+                and re.search(r"\b(daily|per day|TPD|RPD)\b", provider_message, re.I)
+            )
+            else {}
+        ),
+    }
+
+
+def prompt_name(model: ModelSettings) -> str:
+    if not model.compact_prompt:
+        return "plan.txt"
+    if (
+        model.backend == Backend.OLLAMA
+        and model.structured_output == StructuredOutput.JSON_SCHEMA
+    ):
+        return "plan-ollama.txt"
+    return "plan-compact.txt"
+
+
+def inference_evidence(
+    context: RetrievalResult, model: ModelSettings
+) -> list[dict[str, str]]:
+    notes = evidence(context)
+    if model.backend == Backend.OLLAMA and model.compact_prompt:
+        for note, hit in zip(notes, context.hits, strict=True):
+            if hit.concept.formula:
+                del note["excerpt"]
+                note.update(
+                    applicability=hit.concept.applicability,
+                    formula=hit.concept.formula,
+                )
+    return notes
+
+
+def _direct_groq(url: str) -> bool:
+    return url.rstrip("/") == "https://api.groq.com/openai/v1"
+
+
+def _ollama_envelope(packet: dict[str, object]) -> dict[str, object]:
+    if packet.get("done") is not True:
+        raise ProviderError("Ollama response did not complete")
+    count, duration = packet.get("eval_count"), packet.get("eval_duration")
+    speed = (
+        count * 1e9 / duration
+        if type(count) is int and count >= 0 and type(duration) is int and duration > 0
+        else None
+    )
+    return {
+        "model": packet.get("model"),
+        "choices": [
+            {
+                "message": packet.get("message"),
+                "finish_reason": packet.get("done_reason"),
+            }
+        ],
+        "usage": {
+            "prompt_tokens": packet.get("prompt_eval_count"),
+            "completion_tokens": count,
+        },
+        "generation_tokens_per_second": speed,
     }
 
 
@@ -151,6 +228,9 @@ class InferenceCall:
     retry_wait_seconds: float = 0.0
     operational_failure: str | None = None
     prompt_bytes: int | None = None
+    reasoning_tokens: int | None = None
+    generation_tokens_per_second: float | None = None
+    truncated: bool = False
 
 
 @dataclass(frozen=True)
@@ -170,12 +250,19 @@ class ChatProvider:
             path = (
                 Path(model.prompt_path)
                 if model.prompt_path
-                else files("alea").joinpath("prompts", "plan.txt")
+                else files("alea").joinpath("prompts", prompt_name(model))
             )
             with path.open("rb") as stream:
                 instructions = stream.read(model.max_prompt_bytes + 1).decode("utf-8")
         except (OSError, UnicodeError) as error:
             raise ProviderError("Cannot read UTF-8 plan prompt") from error
+        if request.tutoring:
+            instructions += (
+                "\nTeach the intuition and conditions for theory. Replan checked "
+                "examples, verifications and alternative methods. On follow-ups "
+                "preserve unchanged parameters. For unsupported practice, ask "
+                "the learner to choose a supported topic."
+            )
         context: dict[str, object] = {
             "question": request.question,
             "language": request.language,
@@ -187,12 +274,20 @@ class ChatProvider:
                     sources=c.source_ids,
                     parameters=c.parameters,
                     returns=c.returns,
-                    applicability=c.applicability,
-                    formula=request.registry[c.id].formula,
+                    **(
+                        {}
+                        if model.compact_prompt
+                        else {
+                            "applicability": c.applicability,
+                            "formula": request.registry[c.id].formula,
+                        }
+                    ),
                 )
                 for c in request.context.tools
             ],
-            "notes": evidence(request.context) if self.include_notes else [],
+            "notes": inference_evidence(request.context, model)
+            if self.include_notes
+            else [],
         }
         if request.feedback:
             context["correction"] = {
@@ -216,7 +311,12 @@ class ChatProvider:
             instructions += '\nWrap the plan in an object with a single "plan" field.'
         stream_options = (
             {"stream_progress": request.progress}
-            if model.stream_conversation and request.progress is not None
+            if model.stream_conversation
+            and request.progress is not None
+            and model.backend != Backend.OLLAMA
+            and not (
+                _direct_groq(model.base_url) and mode == StructuredOutput.JSON_SCHEMA
+            )
             else {}
         )
         content = self.complete(
@@ -260,6 +360,25 @@ class ChatProvider:
             "temperature": model.temperature,
             "max_tokens": model.max_output_tokens,
         }
+        native = model.backend == Backend.OLLAMA
+        direct_groq = _direct_groq(model.base_url) and not native
+        if model.reasoning_effort:
+            supported = {
+                "openai/gpt-oss-20b": {"low", "medium", "high"},
+                "openai/gpt-oss-120b": {"low", "medium", "high"},
+                "qwen/qwen3.8-27b": {"none", "default", "low", "medium", "high"},
+            }
+            if not direct_groq or model.reasoning_effort not in supported.get(
+                model.id, set()
+            ):
+                raise ProviderError(
+                    "Unsupported reasoning_effort for this endpoint/model"
+                )
+            if self.settings.profile == "gateway":
+                raise ProviderError("The gateway does not accept reasoning_effort")
+            payload["reasoning_effort"] = model.reasoning_effort
+        if direct_groq and mode == StructuredOutput.JSON_SCHEMA and stream_progress:
+            raise ProviderError("Groq schema mode requires non-streaming inference")
         if model.send_seed:
             payload["seed"] = model.seed
         if model.backend == Backend.LOCAL_LLAMA:
@@ -275,6 +394,30 @@ class ChatProvider:
             }
         elif mode == StructuredOutput.JSON_OBJECT:
             payload["response_format"] = {"type": mode}
+        resource = "/chat/completions"
+        if native:
+            if stream_progress is not None:
+                raise ProviderError("Ollama native requests use non-streaming JSON")
+            resource = "/api/chat"
+            options: dict[str, object] = {
+                "num_ctx": model.context_window,
+                "num_predict": model.max_output_tokens,
+                "num_thread": model.threads,
+                "temperature": model.temperature,
+            }
+            if model.send_seed:
+                options["seed"] = model.seed
+            payload = {
+                "model": model.id,
+                "messages": payload["messages"],
+                "stream": False,
+                "think": model.thinking,
+                "options": options,
+            }
+            if mode != StructuredOutput.TEXT:
+                payload["format"] = (
+                    schema if mode == StructuredOutput.JSON_SCHEMA else "json"
+                )
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(
             "utf-8"
         )
@@ -295,22 +438,27 @@ class ChatProvider:
                 try:
                     remaining = deadline - monotonic()
                     raw = (
-                        self._request("POST", "/chat/completions", remaining, body)
+                        self._request("POST", resource, remaining, body)
                         if stream_progress is None
                         else self._request(
                             "POST",
-                            "/chat/completions",
+                            resource,
                             remaining,
                             body,
                             stream_progress=stream_progress,
                         )
                     )
                     envelope = self._decode(raw)
+                    if native:
+                        envelope = _ollama_envelope(envelope)
                     break
                 except RateLimited as error:
-                    wait = error.delay
+                    wait = (
+                        None if error.delay is None else error.delay + uniform(0, 0.25)
+                    )
                     if (
-                        attempts > model.rate_limit_retries
+                        error.exhausted
+                        or attempts > model.rate_limit_retries
                         or wait is None
                         or wait > model.max_retry_after_seconds
                         or wait >= deadline - monotonic()
@@ -353,10 +501,20 @@ class ChatProvider:
             usage = envelope.get("usage")
             prompt, completion = (
                 (usage.get("prompt_tokens"), usage.get("completion_tokens"))
-                if isinstance(usage, dict)
+                if isinstance(usage, dict) and attempts == 1
                 else (None, None)
             )
+            details = (
+                usage.get("completion_tokens_details")
+                if isinstance(usage, dict)
+                else None
+            )
+            reasoning = (
+                details.get("reasoning_tokens") if isinstance(details, dict) else None
+            )
+            speed = envelope.get("generation_tokens_per_second")
             served = envelope.get("model")
+            choices = envelope.get("choices")
             self.calls.append(
                 InferenceCall(
                     monotonic() - started - retry_wait,
@@ -367,10 +525,25 @@ class ChatProvider:
                     retry_wait,
                     failure,
                     len(body),
+                    reasoning
+                    if type(reasoning) is int and reasoning >= 0 and attempts == 1
+                    else None,
+                    speed if isinstance(speed, float) else None,
+                    truncated=bool(
+                        failure == "generation"
+                        and isinstance(choices, list)
+                        and any(
+                            isinstance(choice, dict)
+                            and choice.get("finish_reason") == "length"
+                            for choice in choices
+                        )
+                    ),
                 )
             )
 
     def list_models(self) -> tuple[str, ...]:
+        if self.settings.model.backend == Backend.OLLAMA:
+            return tuple(self.ollama_models())
         response = self._decode(
             self._request("GET", "/models", self.settings.model.request_timeout_seconds)
         )
@@ -382,6 +555,29 @@ class ChatProvider:
             for item in models
             if isinstance(item, dict) and isinstance(item.get("id"), str)
         )
+
+    def ollama_models(self, *, timeout: float | None = None) -> dict[str, str]:
+        packet = self._decode(
+            self._request(
+                "GET",
+                "/api/tags",
+                self.settings.model.request_timeout_seconds
+                if timeout is None
+                else timeout,
+            )
+        )
+        models = packet.get("models")
+        if not isinstance(models, list):
+            raise ProviderError("Invalid Ollama model-list response")
+        return {
+            row["name"]: row["digest"]
+            for row in models
+            if isinstance(row, dict)
+            and isinstance(row.get("name"), str)
+            and isinstance(row.get("digest"), str)
+            and not row.get("remote_model")
+            and not row.get("remote_host")
+        }
 
     def _decode(self, body: bytes) -> dict[str, object]:
         try:
@@ -418,7 +614,11 @@ class ChatProvider:
                 "Inference URL must omit credentials, query and fragment"
             )
         loopback = host in LOOPBACK
-        if model.backend == Backend.LOCAL_LLAMA and not loopback:
+        if model.backend == Backend.OLLAMA and (
+            "/" in model.id or model.id.lower().endswith((":cloud", "-cloud"))
+        ):
+            raise ProviderError("Select an installed local Ollama model tag")
+        if model.backend in {Backend.LOCAL_LLAMA, Backend.OLLAMA} and not loopback:
             raise ProviderError("The local provider requires a loopback endpoint")
         if model.backend == Backend.OPENAI_COMPATIBLE:
             if not self.settings.remote.allow_network:
@@ -431,7 +631,9 @@ class ChatProvider:
             raise ProviderError("Use HTTPS or an authorized loopback tunnel")
         token = (
             os.environ.get(model.api_key_env, "")
-            if model.api_key_env and self.settings.profile != "gateway"
+            if model.api_key_env
+            and self.settings.profile != "gateway"
+            and model.backend != Backend.OLLAMA
             else ""
         )
         if (
@@ -505,6 +707,11 @@ class ChatProvider:
                 status = response.status
                 if status != 200:
                     diagnostic = _rejection(response)
+                    if status == 404 and model.backend == Backend.OLLAMA:
+                        raise ProviderError(
+                            "Ollama model unavailable. Check ollama list and model.id.",
+                            diagnostic=diagnostic,
+                        )
                     if status == 429:
                         raise RateLimited(response.getheader("Retry-After"), diagnostic)
                     if status in (401, 403):
@@ -559,9 +766,18 @@ class ChatProvider:
         except ProviderError:
             raise
         except TimeoutError as error:
-            raise ProviderError("Inference request timed out") from error
+            raise ProviderError(
+                "Inference request timed out", diagnostic={"category": "timeout"}
+            ) from error
         except (OSError, http.client.HTTPException) as error:
-            raise ProviderError("Inference connection failed") from error
+            message = (
+                "Ollama unavailable. Start ollama serve on loopback."
+                if model.backend == Backend.OLLAMA
+                else "Inference connection failed"
+            )
+            raise ProviderError(
+                message, diagnostic={"category": "connection"}
+            ) from error
         finally:
             connection.close()
 

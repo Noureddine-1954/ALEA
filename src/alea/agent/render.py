@@ -32,6 +32,25 @@ def render(
     language: Language = Language.FR,
     trace: bool = True,
 ) -> str:
+    if answer.provider == "tutor":
+        lines = [answer.message]
+        for source in answer.direct_sources:
+            label = "Référence" if language == Language.FR else "Reference"
+            lines.append(f"{label} · {_citation(source)}")
+        message = "\n\n".join(lines)
+        return (
+            json.dumps(
+                {
+                    "status": answer.status,
+                    "provider": answer.provider,
+                    "tutor_state": answer.tutor_state,
+                    "message": message,
+                },
+                ensure_ascii=False,
+            )
+            if structured
+            else message
+        )
     french = language == Language.FR
     citations = (
         list(

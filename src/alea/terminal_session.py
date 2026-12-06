@@ -9,7 +9,6 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
-from alea.agent import solve
 from alea.agent.explain import answer_summary
 from alea.agent.provider import DEMO_QUESTIONS
 from alea.agent.render import render
@@ -20,6 +19,7 @@ from alea.settings import Language, Settings
 from alea.solution import ExerciseSolution, Solution
 from alea.solution_adapter import exercise_from_answer
 from alea.terminal import banner, prompt
+from alea.tutor import tutor_reply, wants_graph
 from alea.visualization import export
 
 COMMANDS = {
@@ -299,13 +299,13 @@ def run_terminal(
             active_settings = replace(
                 settings, reasoning=replace(settings.reasoning, observe=reasoning)
             )
-            answer = solve(
+            answer = tutor_reply(
                 line,
                 active_settings,
+                tuple(turns[-6:]),
                 registry=registry,
                 include_knowledge=not no_rag,
                 excluded_sources=excluded_sources,
-                history=context,
                 policy=policy,
                 progress=progress,
             )
@@ -319,7 +319,7 @@ def run_terminal(
                     )
                 )
             )
-            if reasoning:
+            if reasoning and answer.provider != "tutor":
                 record = observe_configured(
                     answer,
                     active_settings,
@@ -343,9 +343,19 @@ def run_terminal(
                     )
                 else:
                     print(f"Reliability estimate unavailable ({record.fallback}).")
-            base = answer.solution()
-            last = exercise_from_answer(answer, base) or base
-            turns.append(Turn(line, answer_summary(answer)))
+            if answer.provider != "tutor":
+                base = answer.solution()
+                last = exercise_from_answer(answer, base) or base
+                if wants_graph(line) and answer.trace:
+                    try:
+                        plots = export(base, store / "graphs" / identifier, sample=True)
+                        print(
+                            "\n".join(str(item.path) for item in plots)
+                            or "No renderable graph."
+                        )
+                    except (OSError, ValueError, RuntimeError) as error:
+                        print(_safe(str(error)), file=sys.stderr)
+            turns.append(Turn(line, answer_summary(answer), answer.tutor_state))
             try:
                 _save(store / f"{identifier}.json", turns, last)
             except OSError as error:

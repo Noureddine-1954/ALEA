@@ -15,6 +15,7 @@ MAX_TURN_SUMMARY = 350
 class Turn:
     question: str
     summary: str = ""
+    state: str = ""
 
 
 def bounded_history(turns: Iterable[Turn]) -> tuple[Turn, ...]:
@@ -29,7 +30,7 @@ def bounded_history(turns: Iterable[Turn]) -> tuple[Turn, ...]:
         remaining -= len(question) + len(summary)
         if remaining < 0:
             break
-        selected.append(Turn(question, summary))
+        selected.append(Turn(question, summary, turn.state[:64]))
     return tuple(reversed(selected))
 
 
@@ -40,12 +41,14 @@ def read_history(value: object) -> tuple[Turn, ...]:
     for item in value:
         if (
             not isinstance(item, dict)
-            or set(item) != {"question", "summary"}
+            or not {"question", "summary"} <= item.keys()
+            or item.keys() - {"question", "summary", "state"}
+            or not isinstance(state := item.get("state", ""), str)
             or not isinstance(question := item["question"], str)
             or not isinstance(summary := item["summary"], str)
         ):
             raise ValueError("Invalid conversation turn")
-        turns.append(Turn(question, summary))
+        turns.append(Turn(question, summary, state))
     return bounded_history(turns)
 
 

@@ -3,9 +3,12 @@
 import argparse
 import copy
 import json
+import os
+import sys
 from fractions import Fraction
 from pathlib import Path
 from random import Random
+from time import monotonic, sleep
 from typing import Any, cast
 
 from alea.config import load_settings
@@ -716,20 +719,43 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--authorize-inference", action="store_true")
+    parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    parser.add_argument("--pace-seconds", type=float, default=0.0)
+    parser.add_argument("--request-budget", type=int)
+    parser.add_argument("--output-token-budget", type=int)
+    parser.add_argument("--context-token-budget", type=int)
+    parser.add_argument("--full-matrix", action="store_true")
     args = parser.parse_args()
-    if args.output and not args.authorize_inference:
-        parser.error("--output requires explicit --authorize-inference")
     try:
         rows = generate(args.seed, args.per_chapter)
         encoded = "".join(json.dumps(row) + "\n" for row in rows)
+        overrides = dict(item.split("=", 1) for item in args.set)
+        if not 0 <= args.pace_seconds <= 300 or any(
+            limit is not None and limit < 0
+            for limit in (
+                args.request_budget,
+                args.output_token_budget,
+                args.context_token_budget,
+            )
+        ):
+            raise ValueError("Invalid pacing or campaign budget")
         settings = load_settings(
             profile=args.profile,
             overrides={
+                **overrides,
                 "remote.allow_network": str(args.authorize_inference).lower(),
                 "remote.allow_paid_requests": "false",
                 "evaluation.seed": str(args.seed),
             },
         )
+        if (
+            args.output
+            and settings.model.backend != Backend.OLLAMA
+            and (not args.authorize_inference)
+        ):
+            raise ValueError(
+                "--output requires explicit --authorize-inference for remote runs"
+            )
         if args.output and (
             settings.model.backend == Backend.MOCK or settings.model.billable
         ):
@@ -742,8 +768,65 @@ def main() -> int:
             with args.cases.open("x", encoding="utf-8") as stream:
                 stream.write(encoded)
         print(json.dumps(workload(settings, len(rows))), flush=True)
-        print(json.dumps({"coverage": coverage(rows)}, sort_keys=True), flush=True)
+        report = coverage(rows)
+        if not args.full_matrix:
+            del report["family_matrix"], report["concept_exercises"]
+        print(json.dumps({"coverage": report}, sort_keys=True), flush=True)
         if args.output:
+            journal = args.output / "budget-reservations.jsonl"
+            reserved = 0
+            if args.resume:
+                if journal.exists():
+                    reserved = sum(
+                        int(line) for line in journal.read_text().splitlines()
+                    )
+                elif any(
+                    log.is_file() and log.stat().st_size > 0
+                    for log in (
+                        args.output / "predictions.partial.jsonl",
+                        args.output / "interruptions.jsonl",
+                    )
+                ) and any(
+                    limit is not None
+                    for limit in (
+                        args.request_budget,
+                        args.output_token_budget,
+                        args.context_token_budget,
+                    )
+                ):
+                    raise ValueError(
+                        "This checkpoint predates the budget reservation journal"
+                    )
+            next_start = 0.0
+            per_trial = 1 + settings.model.rate_limit_retries
+
+            def admit(
+                case_id: str, question: str, arm: Mode, done: int, total: int
+            ) -> None:
+                nonlocal reserved, next_start
+                ceiling = reserved + per_trial
+                limits = (
+                    (args.request_budget, ceiling),
+                    (
+                        args.output_token_budget,
+                        ceiling * settings.model.max_output_tokens,
+                    ),
+                    (
+                        args.context_token_budget,
+                        ceiling * settings.model.context_window,
+                    ),
+                )
+                if any(limit is not None and cost > limit for limit, cost in limits):
+                    raise ValueError("Campaign budget exhausted; checkpoint retained")
+                sleep(max(0.0, next_start - monotonic()))
+                with journal.open("a", encoding="ascii") as ledger:
+                    ledger.write(f"{per_trial}\n")
+                    ledger.flush()
+                    os.fsync(ledger.fileno())
+                reserved = ceiling
+                next_start = monotonic() + args.pace_seconds
+                print(f"Trial {done + 1}/{total} · {case_id} · {arm}", file=sys.stderr)
+
             run(
                 settings,
                 "dev",
@@ -751,6 +834,7 @@ def main() -> int:
                 args.output,
                 case_file=args.cases,
                 resume=args.resume,
+                trial_started=admit,
             )
             figures(args.output, f"Moulinette n={len(rows)}, seed={args.seed}")
     except (ValueError, OSError) as error:

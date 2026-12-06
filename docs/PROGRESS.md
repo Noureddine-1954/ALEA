@@ -330,3 +330,65 @@ items, all 58 concepts at 500 items and above, and exactly balanced chapter
 counts. Remote token/latency measurements and live-observation graphs still
 require a fresh authorized inference credential and quota; no remote inference
 was launched for this task.
+
+## Inference efficiency
+
+The archived 32-trial GPT-OSS 120B baseline is verified against the current
+eight-case corpus fingerprint. Opt-in compact planning, direct Groq reasoning
+effort, a native Ollama profile, conservative campaign reservations, and the
+matched efficiency export are implemented. The credential-free gateway
+listed the model but responded with a quota stop for completion. The next
+operational step is an authorized matched candidate pilot. Run the 4B local
+pilot when Ollama and weights are available, then screen compact 120B and
+20B with direct Groq quota. See the [commands](moulinette.md#model-efficiency-protocol)
+and [evidence](FINAL_STATUS.md#inference-efficiency-and-optional-local-execution).
+
+## Tutor freeze and remaining release evidence
+
+The shared tutor, scoped practice state, bilingual teaching, independent
+practice checks, typed visualization path and offline conversation regressions
+are implemented. The isolated launch check and the five Moulinette corpora
+passed. Keep the paired solver protocol and the frozen curated benchmark
+separate from the production tutor.
+
+The remaining work is operational and scientific. Confirm hosted quota before a
+single credential-free smoke. Use authorized direct access for the matched
+compact GPT-OSS pilots. Use an installed loopback Ollama model for local
+screening. Review the candidate answers and confirm the selected configuration
+on 100 development exercises before authorizing the frozen held-out protocol.
+Run the production tutor pilot separately. All commands are in the
+[Moulinette runbook](moulinette.md#model-efficiency-protocol).
+
+## Local-first acceptance plan
+
+The audit found the mathematical engine, independent resources, solution 1.0,
+the Stage 06 probability and reliability layers, the frozen reference corpus,
+paired evaluation, deterministic plots, web and terminal applications, and
+French defense materials already implemented. The official source folders
+still contain only placeholders. The existing Ollama target selected a profile
+but required a separately started Ollama service. The system daemon on this
+machine had no models listed while the user cache held `qwen3.5:4b`.
+
+| Priority | Remaining acceptance and evidence |
+| --- | --- |
+| P0 · Verified live | `make run-local` used the installed Qwen 3.5 4B model over HTTP and conversation, returned the checked result `1/3`, and stopped the managed daemon on exit. See [timings and settings](FINAL_STATUS.md#local-ollama-launcher-verification). |
+| P0 · Started | The seed-42 screen completed one A–D pair and paused at the four-request cap. A and B matched `1/2`. C and D were rejected for a nonempty-text validation error before execution. Capture those two raw responses on a bounded local replay to identify the failing fields. Then complete the full screen and the separate production tutor pilot before selecting a candidate. |
+| P1 | Obtain independent mathematical review, evaluate the selected model on 100 development questions, and complete the curated A–E experiments. Measure resource ablation and family-aware uncertainty. Fit calibration only from sufficient reviewed development evidence and report empirical loss. Freeze settings before the held-out run. |
+| P1 | Add reviewed numerical and modeling results to the scientific figures, application and French defense. Confirm official ENSA and Ifzarne references when authorized copies become available. |
+| Release gates | Confirm gateway quota and real hosted inference, GitHub Actions and clean public clone after authorized publication, credential revocation and history remediation, and code and course redistribution permissions. Use the public release gate in `FINAL_STATUS.md` for the owner decisions. |
+
+The local seed-42 screening checkpoint is at `runs/eff-qwen-4b-local-pilot`.
+It uses the cached `qwen3.5:4b` model on a dedicated loopback port. To resume
+with the same settings and a cumulative ceiling of 32 requests, start the
+daemon and run the evaluator from a second terminal in the same checkout.
+
+```sh
+OLLAMA_NO_CLOUD=1 OLLAMA_NOPRUNE=1 OLLAMA_NUM_PARALLEL=1 \
+  OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_HOST=127.0.0.1:18766 ollama serve
+```
+
+```sh
+make moulinette-resume MOULINETTE_PROFILE=ollama \
+  MOULINETTE_OUTPUT=runs/eff-qwen-4b-local-pilot \
+  ARGS='--request-budget 32 --set model.base_url=http://127.0.0.1:18766'
+```

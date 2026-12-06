@@ -152,7 +152,7 @@ def test_browser_numbered_exercise_ignores_unrelated_history(
         assert options["history"] == ()
         return solve(question, SETTINGS, MockProvider(responses=(urn_plan(),)))
 
-    monkeypatch.setattr("alea.web.solve", mocked_solver)
+    monkeypatch.setattr("alea.tutor.solve", mocked_solver)
     payload = solve_request(
         {
             "question": URN,

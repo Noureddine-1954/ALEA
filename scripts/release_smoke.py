@@ -24,8 +24,14 @@ ENV = {
 }
 
 
-def request(port: int, route: str, payload: dict[str, object] | None = None) -> Any:
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+def request(
+    port: int,
+    route: str,
+    payload: dict[str, object] | None = None,
+    *,
+    timeout: float = 10,
+) -> Any:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
         connection.request(
             "GET" if payload is None else "POST",
@@ -118,7 +124,10 @@ def main() -> None:
         result = events[-1]["answer"]
         assert result["exercise_status"] == "solved"
         assert result["context_summary"] == "1: -1/3 · 2: 8/9"
-        normal = request(port, "/api/solve", {**options, "question": demos["normal"]})
+        # Matplotlib can take longer on the first font scan of a clean install.
+        normal = request(
+            port, "/api/solve", {**options, "question": demos["normal"]}, timeout=60
+        )
         assert len(normal["images"]) == 2
         print("PASS offline web multi-question solution and both normal plot images.")
         request(port, "/api/lab", {"action": "verification", "group": "math"})

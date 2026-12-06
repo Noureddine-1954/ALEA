@@ -48,6 +48,23 @@ flowchart LR
 [Deployment and quotas](gateway.md) ·
 [Solution contract](solution-contract.md) · [Curriculum mapping](curriculum-audit.md)
 
+## Conversational tutor
+
+The web and terminal call the same tutor entry point. Short social
+messages, authored course explanations and bounded practice use local
+handling. Lesson citations come from the configured course corpus.
+Practice uses public template parameters and exact checked calculations.
+The compact practice marker identifies the exercise topic. Answers remain
+in the calculation path and appear only when the learner requests correction
+or submits an answer. Conversation reset discards the active exercise.
+
+Other questions use the shared solver with a short teaching instruction.
+Explicit follow-ups carry a bounded recent context. Graph requests use
+the existing typed solution and plotting functions. Scientific A–D
+campaigns call the solver without the tutor entry point, and their
+question labels and answer keys remain scorer-side.
+[Conversation verification](moulinette.md#conversational-pilot)
+
 ## Scientific evaluation and reliability
 
 ### Moulinette corpus and reference boundary

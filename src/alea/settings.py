@@ -19,6 +19,7 @@ class OutputFormat(StrEnum):
 class Backend(StrEnum):
     MOCK = "mock"
     LOCAL_LLAMA = "local_llama"
+    OLLAMA = "ollama"
     OPENAI_COMPATIBLE = "openai_compatible"
 
 
@@ -70,6 +71,8 @@ class ModelSettings:
     prompt_path: str = ""
     billable: bool = True
     thinking: bool = False
+    reasoning_effort: str = ""
+    compact_prompt: bool = False
     request_timeout_seconds: int = _positive(90)
     rate_limit_retries: int = field(default=0, metadata={"minimum": 0, "maximum": 2})
     stream_conversation: bool = False
@@ -108,6 +111,7 @@ class AgentSettings:
     max_tool_calls: int = _positive(10)
     max_runtime_seconds: int = _positive(180)
     allow_standard_assumptions: bool = True
+    deterministic_counting: bool = False
 
 
 @dataclass(frozen=True)

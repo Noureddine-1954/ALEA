@@ -27,15 +27,14 @@ Cette URL est la version HTTPS de l’origine Git configurée. Le clonage
 anonyme exige un dépôt public. `make run` crée l’environnement verrouillé avec les dépendances
 graphiques et lance l’application sur `http://127.0.0.1:8765`. Une nouvelle
 installation sélectionne la passerelle publique sans demander de compte
-ni de clé. **Cette copie ne dispose pas de passerelle déployée.**
-L’application s’ouvre. L’inférence réelle par défaut requiert l’URL
-publique vérifiée de la passerelle. [État et déploiement de la passerelle](docs/gateway.md)
+ni de clé. Le Worker configuré fournit l’inférence hébergée. [Guide de la passerelle](docs/gateway.md)
 
 | Fournisseur | Première utilisation |
 | --- | --- |
-| Passerelle publique | Profil par défaut. Après déploiement, aucune clé d’inférence locale n’est nécessaire. |
+| Passerelle publique | Profil par défaut sans clé d’inférence locale. |
 | Groq direct | Exécutez `make configure` avec une clé personnelle neuve et votre propre quota. |
-| Modèle local | Démarrez un serveur llama.cpp autorisé sur `127.0.0.1:8080` et sélectionnez `local`. |
+| Ollama | Exécutez `make run-local` avec Ollama et le modèle `qwen3.5:4b` installés localement. |
+| llama.cpp | Démarrez un serveur llama.cpp autorisé sur `127.0.0.1:8080` et sélectionnez `local`. |
 | Démonstration hors ligne | Lancez `make run ARGS='--profile mock'` pour les plans scénarisés clairement identifiés. |
 
 `make setup` reste disponible pour vérifier le projet hors ligne après
@@ -45,6 +44,22 @@ restent prioritaires.
 L’installation a été exercée sur Fedora Linux 43 avec CPython 3.14.10.
 Le [bilan de vérification](docs/FINAL_STATUS.md) indique les contrôles et
 limites exacts. Les autres plateformes restent à vérifier.
+
+### Exécuter ALEA localement avec Ollama
+
+Installez une fois les dépendances Python verrouillées avec `make setup`.
+Si le modèle manque dans Ollama, téléchargez-le avec `ollama pull qwen3.5:4b`.
+Lancez `make run-local` et ouvrez
+`http://127.0.0.1:8765`. ALEA utilise un service Ollama sur la boucle locale
+qui dispose du modèle demandé ou en démarre un pour la session à partir de
+votre cache de modèles. Le lancement utilise les poids et paquets Python déjà
+installés. L’inférence fonctionne sans clé API ni fournisseur hébergé.
+
+Utilisez `make local-setup` pour vérifier la disponibilité du modèle ou
+`make run-local OLLAMA_MODEL=votre-modele:tag` pour choisir un autre modèle
+installé. La première réponse du modèle peut prendre plus de temps pendant
+le chargement des poids.
+[Réglages locaux et mesures](docs/moulinette.md#model-efficiency-protocol)
 
 ## Utiliser ALEA
 
@@ -82,6 +97,7 @@ Exemples de la démonstration hors ligne :
 | --- | --- |
 | `make setup` / `make configure` | Installer et vérifier / choisir le profil |
 | `make run` / `make web` / `make cli` | Lancer ALEA / passer des options web ou terminal dans `ARGS` |
+| `make run-local` / `make local-setup` | Lancer avec Ollama en local / vérifier le modèle installé |
 | `make demo` / `make graphs` | Démonstration scénarisée / figures de la loi normale |
 | `make test` / `make lint` | Tests verrouillés / typage strict, Flake8 et Ruff |
 | `make benchmark` | Auditer la sélection appariée de 24 exercices hors ligne |
@@ -92,6 +108,24 @@ Exemples de la démonstration hors ligne :
 | `make moulinette-graphs MOULINETTE_OUTPUT=runs/moulinette-live-8` | Régénérer les SVG d’une exécution terminée |
 | `make doctor` / `make remove-key` | Diagnostiquer le profil / supprimer la clé locale |
 | `make clean` / `make help` | Nettoyer les caches de test et de compilation / afficher les commandes |
+
+## Travailler avec le tuteur
+
+Le français est la langue par défaut. L’interface permet aussi de choisir
+l’anglais. Essaie `Explique-moi la loi binomiale`, puis
+`Donne-moi un exemple` et `Et si on répète l’expérience 11 fois ?`.
+Les questions `Pourquoi cette formule ?` et `Une autre méthode ?`
+permettent de revenir sur le raisonnement.
+
+Demande un exercice sur l’un des quatre chapitres, par exemple
+`Donne-moi un exercice sur la loi binomiale sans correction`, puis
+`Un indice`, `Un autre indice` et `J’ai trouvé 3/8`. Les exercices locaux
+gardent le résultat masqué jusqu’à la vérification ou la correction.
+Le registre mathématique et un calcul de référence indépendant vérifient
+la valeur attendue. Pour un énoncé numérique inédit, le planificateur
+conserve le circuit de calcul vérifié. Les figures et exports sont
+disponibles lorsque la solution mathématique s’y prête.
+[Évaluation et reproduction](docs/moulinette.md#conversational-pilot)
 
 ## Mathématiques et architecture
 
@@ -180,6 +214,17 @@ curaté gelé. Aucun résultat d’exactitude globale n’est revendiqué sans
 inférence réelle et revue indépendante. Voir la [matrice des familles](docs/moulinette-coverage.csv),
 les [commandes de génération et de campagne](docs/moulinette.md) et
 l’[architecture](docs/architecture.md).
+
+## Efficacité de l’inférence
+
+`make model-benchmark` compare les candidats avec les mêmes huit exercices
+de développement dans les quatre bras A–D. Le pilote GPT-OSS 120B archivé
+rapporte 64 609 jetons pour 32 essais terminés et 24 accords numériques.
+Huit interruptions dues aux quotas ont une consommation inconnue. La
+planification compacte optionnelle a réduit la taille des requêtes des bras
+avec outils lors d’un rejeu hors ligne. Les économies en jetons et l’accord
+numérique des candidats restent à mesurer en inférence réelle.
+[Comparaison appariée, budgets et installation locale](docs/moulinette.md#model-efficiency-protocol)
 
 ## Configuration, confidentialité et dépannage
 

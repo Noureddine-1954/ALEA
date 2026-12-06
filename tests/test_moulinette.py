@@ -16,6 +16,7 @@ from alea.evaluation.moulinette import (
     coverage,
     figures,
     generate,
+    main,
     tool_families,
     workload,
 )
@@ -246,3 +247,33 @@ def test_moulinette_isolation_resume_and_export(
     pytest.importorskip("matplotlib")
     figures(output, "synthetic integration, n=1 per arm")
     assert len(list(output.glob("*.svg"))) == 2
+
+
+def test_moulinette_zero_budget_stops_and_resumes_without_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from unittest.mock import Mock
+
+    output = tmp_path / "campaign"
+    transport = Mock(side_effect=AssertionError("No request fits the budget"))
+    monkeypatch.setattr(ChatProvider, "_request", transport)
+    args = [
+        "moulinette",
+        str(tmp_path / "cases.jsonl"),
+        "--per-chapter",
+        "2",
+        "--output",
+        str(output),
+        "--authorize-inference",
+        "--request-budget",
+        "0",
+    ]
+    for extra in ([], ["--resume"]):
+        monkeypatch.setattr("sys.argv", args + extra)
+        with pytest.raises(SystemExit) as raised:
+            main()
+        assert raised.value.code == 2
+        assert "budget exhausted" in capsys.readouterr().err
+        assert (output / "manifest.json").is_file()
+        assert not (output / "predictions.partial.jsonl").read_bytes()
+    transport.assert_not_called()

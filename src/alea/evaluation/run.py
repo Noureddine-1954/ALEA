@@ -22,7 +22,7 @@ from time import monotonic
 from typing import Literal, Protocol, cast
 
 from alea.agent import solve
-from alea.agent.http_provider import ChatProvider, InferenceCall
+from alea.agent.http_provider import ChatProvider, InferenceCall, inference_evidence
 from alea.agent.plans import PlanError, decode_json
 from alea.agent.provider import Provider, ProviderError
 from alea.agent.render import render
@@ -46,7 +46,7 @@ from alea.evaluation.scoring import clarification_matches, compare, ratio, wilso
 from alea.mathematics.validation import MathLimitError
 from alea.reasoning.artifact import runtime_signature
 from alea.registry import TOOL_REGISTRY
-from alea.retrieval import RetrievalResult, evidence, retrieve
+from alea.retrieval import RetrievalResult, retrieve
 from alea.retrieval.corpus import load_corpus
 from alea.settings import Backend, Settings
 from alea.solution import Solution
@@ -119,6 +119,12 @@ class Prediction:
     provider_calls_failed: int = 0
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    request_bytes: int | None = None
+    unknown_usage_attempts: int | None = None
+    truncated_requests: int = 0
+    difficulty: str | None = None
+    generation_tokens_per_second: float | None = None
     served_models: tuple[str, ...] = ()
     retry_wait_seconds: float = 0.0
     operational_failure: str | None = None
@@ -144,7 +150,7 @@ def _direct(
     prompt = files("alea").joinpath("prompts", filename).read_text(encoding="utf-8")
     data: dict[str, object] = {"question": case.question, "language": case.language}
     if context:
-        data["notes"] = evidence(context)
+        data["notes"] = inference_evidence(context, settings.model)
     prediction.attempts = 1
     try:
         reply = provider.complete(
@@ -302,6 +308,17 @@ def _infer(
     prediction.provider_calls_failed = len(calls) - prediction.provider_calls_ok
     prediction.prompt_tokens = _tokens([call.prompt_tokens for call in calls])
     prediction.completion_tokens = _tokens([call.completion_tokens for call in calls])
+    prediction.reasoning_tokens = _tokens([call.reasoning_tokens for call in calls])
+    prediction.request_bytes = _tokens([call.prompt_bytes for call in calls])
+    prediction.unknown_usage_attempts = sum(
+        call.transport_attempts
+        for call in calls
+        if call.prompt_tokens is None or call.completion_tokens is None
+    )
+    prediction.truncated_requests = sum(call.truncated for call in calls)
+    prediction.generation_tokens_per_second = _average(
+        [call.generation_tokens_per_second for call in calls]
+    )
     prediction.served_models = tuple(
         sorted({c.served_model for c in calls if c.served_model})
     )
@@ -319,6 +336,7 @@ def predict(
         provider,
     )
     prediction.family = case.family
+    prediction.difficulty = case.difficulty
     prediction.chapter = case.chapter
     prediction.expected_status = case.status
     if case.sources and mode != "A":
@@ -433,6 +451,27 @@ def metrics(rows: list[Prediction]) -> dict[str, object]:
         "scored_correct_after_correction": sum(r.correct is True for r in repaired),
         "correction_reasons": dict(
             Counter(reason for r in rows for reason in r.correction_reasons)
+        ),
+        "mean_total_seconds": statistics.mean(total_times) if total_times else None,
+        "known_prompt_tokens": sum(r.prompt_tokens or 0 for r in rows),
+        "known_completion_tokens": sum(r.completion_tokens or 0 for r in rows),
+        "known_reasoning_tokens": sum(r.reasoning_tokens or 0 for r in rows),
+        "trials_with_reported_reasoning": sum(
+            r.reasoning_tokens is not None for r in rows
+        ),
+        "transport_successes": sum(r.provider_calls_ok for r in rows),
+        "failed_provider_calls": sum(r.provider_calls_failed for r in rows),
+        "truncated_requests": sum(r.truncated_requests for r in rows),
+        "unknown_usage_attempts": sum(
+            r.unknown_usage_attempts
+            if r.unknown_usage_attempts is not None
+            else r.transport_attempts
+            if r.prompt_tokens is None or r.completion_tokens is None
+            else 0
+            for r in rows
+        ),
+        "mean_generation_tokens_per_second": _average(
+            [r.generation_tokens_per_second for r in rows]
         ),
         "median_total_seconds": statistics.median(total_times) if total_times else None,
         "p95_total_seconds": total_times[(95 * len(total_times) + 99) // 100 - 1]
@@ -737,6 +776,15 @@ def run(
             "method": "explicit-development-v1",
             "question_ids": list(question_ids),
         }
+    if settings.model.backend == Backend.OLLAMA:
+        digest = ChatProvider(settings).ollama_models().get(settings.model.id)
+        if not digest:
+            raise ValueError(
+                "Ollama model unavailable. Check ollama list and model.id."
+            )
+        if settings.model.revision and settings.model.revision != digest:
+            raise ValueError("Installed Ollama model does not match model.revision")
+        settings = replace(settings, model=replace(settings.model, revision=digest))
     metadata = manifest(settings, split, fingerprint, knowledge, modes)
     metadata["dataset"] = reference.provenance if reference else {"name": "legacy"}
     if selection is not None:

@@ -71,6 +71,7 @@ class Request:
     policy: str = "verified"
     history: tuple[Turn, ...] = ()
     progress: Callable[[str], None] | None = None
+    tutoring: bool = False
 
 
 class ProviderError(OSError):

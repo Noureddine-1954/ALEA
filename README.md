@@ -28,15 +28,14 @@ requires the repository to be public.
 `make run` creates the locked environment with plotting dependencies and
 starts the web app at `http://127.0.0.1:8765`. A new installation selects
 the public inference gateway without asking for an account or a key.
-**The gateway has not been deployed for this checkout.** The app opens,
-but real inference through the default profile requires a verified public
-gateway URL. [Gateway status and deployment](docs/gateway.md)
+The configured Worker supplies hosted inference. [Gateway operation](docs/gateway.md)
 
 | Provider | First use |
 | --- | --- |
-| Public gateway | The default. Once deployed, no locally configured inference credential is required. |
+| Public gateway | The default with no local inference credential. |
 | Direct Groq | Run `make configure` with a fresh personal key under your own account and quota. |
-| Local model | Start an authorized llama.cpp endpoint on `127.0.0.1:8080` and select `local`. |
+| Ollama | Run `make run-local` with Ollama and a locally installed `qwen3.5:4b` model. |
+| llama.cpp | Start an authorized llama.cpp endpoint on `127.0.0.1:8080` and select `local`. |
 | Offline demonstration | Run `make run ARGS='--profile mock'` for clearly labeled scripted plans. |
 
 `make setup` remains available for an offline verification after installing
@@ -45,6 +44,21 @@ the environment. Saved provider choices and explicit overrides still work.
 The release workflow was exercised on Fedora Linux 43 with CPython 3.14.10.
 See the [verification record](docs/FINAL_STATUS.md) for exact checks and known
 gaps. Other platforms have no release verification in this record.
+
+### Run locally with Ollama
+
+Install the locked Python dependencies once with `make setup`. If your Ollama
+service needs the model, download it once with `ollama pull qwen3.5:4b`. Then
+run `make run-local` and open
+`http://127.0.0.1:8765`. ALEA uses a loopback Ollama service with the requested
+model or starts one for this session from your local model cache. Startup uses
+the existing weights and Python packages. Inference uses no API key or hosted
+provider.
+
+Use `make local-setup` to check model availability or
+`make run-local OLLAMA_MODEL=your-model:tag` to select another installed model.
+The first model-driven answer can take longer while Ollama loads the weights.
+[Local settings and measurements](docs/moulinette.md#model-efficiency-protocol)
 
 ## Use ALEA
 
@@ -84,6 +98,7 @@ Examples included in the offline demo:
 | --- | --- |
 | `make setup` / `make configure` | Install and verify / select or change the local profile |
 | `make run` / `make web` / `make cli` | Launch the configured app / pass web or terminal flags through `ARGS` |
+| `make run-local` / `make local-setup` | Launch with local Ollama / check the installed model |
 | `make demo` / `make graphs` | Scripted examples / export standard normal graphs |
 | `make test` / `make lint` | Locked tests / strict typing, Flake8 and Ruff |
 | `make benchmark` | Audit the 24-question paired development selection offline |
@@ -94,6 +109,23 @@ Examples included in the offline demo:
 | `make moulinette-graphs MOULINETTE_OUTPUT=runs/moulinette-live-8` | Regenerate SVGs from a completed run |
 | `make doctor` / `make remove-key` | Check the selected profile / remove the saved key |
 | `make clean` / `make help` | Remove build outputs and test caches / list commands |
+
+## Use ALEA as a tutor
+
+Start a conversation in French or select English in the interface. Try
+`Explique-moi la loi binomiale`, then `Donne-moi un exemple` and
+`Et si on répète l’expérience 11 fois ?`. Ask `Pourquoi cette formule ?`
+or `Une autre méthode ?` to examine the reasoning.
+
+Ask for an exercise on one of the four chapters. For example, try
+`Donne-moi un exercice sur la loi binomiale sans correction`, followed by
+`Un indice`, `Un autre indice`, and `J’ai trouvé 3/8`. The local practice
+templates keep the answer hidden until verification or correction. The
+numerical key is checked against ALEA’s mathematical registry and a separate
+reference calculation. For an unfamiliar quantitative question, the planner
+uses the existing verified execution pipeline. Export and plot options
+appear with the mathematical solution where applicable.
+[Evaluation and reproducibility](docs/moulinette.md#conversational-pilot)
 
 ## Mathematics and architecture
 
@@ -181,6 +213,16 @@ are development evidence and remain separate from the frozen curated held-out
 benchmark. No overall model-accuracy result is claimed without real inference
 and independent review. See [the family matrix](docs/moulinette-coverage.csv),
 [generation and campaign commands](docs/moulinette.md), and the [architecture](docs/architecture.md).
+
+## Inference efficiency
+
+`make model-benchmark` runs the same eight development exercises across A–D
+for each candidate. The archived GPT-OSS 120B pilot recorded 64,609 tokens
+across 32 completed trials, with eight rate-limit interruptions whose usage
+is unknown. It recorded 24 numerical matches. Opt-in compact planning reduced
+serialized request bytes in the tool arms in an offline replay. Live candidate
+agreement and token savings still need measurement.
+[Matched comparison, budgets and local setup](docs/moulinette.md#model-efficiency-protocol)
 
 ## Configuration, privacy and troubleshooting
 

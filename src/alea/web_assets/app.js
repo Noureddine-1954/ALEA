@@ -291,7 +291,7 @@ function renderAnswer(body, answer) {
     figure.append(img,node("figcaption","",name)); body.append(figure);
   }
   if (answer.graph_unavailable) body.append(node("p","error-text",t("graphUnavailable")));
-  traceDetails(body,answer);
+  if (answer.solution) traceDetails(body,answer);
 }
 function renderThread(scroll) {
   const chat = active(), turns = chat?.turns ?? [];
@@ -313,7 +313,8 @@ function renderThread(scroll) {
     else if (turn.answer) renderAnswer(body,turn.answer);
     else body.append(node("p","error-text",turn.errorDetail || t(turn.error || "interrupted")));
     const actions = node("div","actions");
-    if (turn.answer) actions.append(action(t("copy"),"copy-icon",() => clipboard(turn.answer.display)),action(t("download"),"download-icon",() => download(turn.answer)));
+    if (turn.answer) actions.append(action(t("copy"),"copy-icon",() => clipboard(turn.answer.display)));
+    if (turn.answer?.solution) actions.append(action(t("download"),"download-icon",() => download(turn.answer)));
     if (pending?.turn !== turn) actions.append(action(t("retry"),"retry-icon",() => {if (!pending) resubmit(turn.question,index);}));
     body.append(actions); assistant.append(avatar,body); article.append(user,assistant); list.push(article);
   }
@@ -436,6 +437,7 @@ function render(scroll=false) {
 function historyBefore(chat, index) {
   return chat.turns.slice(Math.max(0,index-6),index).map((turn) => ({
     question:turn.question.slice(0,1800),
+    state:turn.answer?.tutor_state ?? "",
     summary:(turn.answer?.context_summary ?? turn.answer?.result_text ?? turn.answer?.message ?? "").slice(0,350),
   }));
 }
