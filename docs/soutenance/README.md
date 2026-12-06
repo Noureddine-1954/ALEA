@@ -56,6 +56,14 @@ Les réponses attendues reposent sur des calculs indépendants. On distingue la
 couverture, la réussite globale, l’exactitude parmi les réponses et la qualité
 des demandes de clarification.
 
+Le corpus de développement Moulinette étend la diversité générée à 91
+familles et 58 concepts : 13 COMB, 24 PROB, 24 DISCRETE et 30 CONTINUOUS.
+Chaque famille est reliée au concept, au générateur et à un calcul de
+référence indépendant. Les tailles 8, 100, 500, 1 000 et 5 000 sont
+reproductibles, équilibrées par chapitre et distinctes du benchmark curaté
+gelé. Elles ne sont pas des mesures d’exactitude du modèle. Les commandes sont
+dans [le protocole Moulinette](../moulinette.md).
+
 La vérification historique de Phase B recensait 60 outils et 61 fiches
 provisoires et rapportait 94,64 % de rappel à k=1. Avec le corpus et le
 classement du gel actuel, le même diagnostic de 28 questions de
@@ -65,37 +73,38 @@ du modèle réel restent à mesurer.
 
 ## Démonstration
 
-1. Ouvrir `uv run --locked --offline --extra visualization python -m alea.web --profile mock`,
-   puis accéder à `http://127.0.0.1:8765`.
-2. Choisir les exemples des combinaisons, du dé équilibré, de la variance
-   du gain et de la densité normale. Activer les graphiques pour la normale.
-3. Dans la conversation sur le gain au dé, poser « Et la variance du gain ? »
-   après le résultat 1/3. Lire 8/9 et ouvrir les détails de la solution.
-   Choisir ensuite le dé biaisé pour montrer la demande de clarification.
-4. Montrer le rappel mesuré dans Expériences et l’exemple Beta–Bernoulli
-   dans Raisonnement probabiliste. Expliquer l’égalité des pertes attendues.
-5. Pour une démonstration réelle, utiliser un profil autorisé uniquement
-   après le diagnostic et le pilote opérationnel décrits dans le protocole.
+1. Exécuter `make setup`, puis lancer `make web ARGS='--profile mock'` et
+   ouvrir `http://127.0.0.1:8765`. Introduire le passage de l’énoncé au calcul
+   déterministe et à la vérification.
+2. Donner des exercices dans les quatre chapitres. Utiliser les combinaisons,
+   le dé équilibré, la variance du gain et la densité normale. Activer les
+   graphiques sur l’exemple normal. Le bouton « Résoudre deux sous-questions »
+   donne l’espérance −1/3 et la variance 8/9 du même gain.
+3. Lancer `make cli ARGS='--profile mock'` puis `/demo win`. Demander « Et la
+   variance du gain ? », puis montrer `/trace` et `/export`. `/demo normal`
+   suivi de `/graphs` exporte les figures.
+4. Dans **Tests automatisés**, lancer le groupe Mathématiques. Expliquer
+   que les tests portent sur le logiciel, tandis que l’exactitude de l’agent
+   exige des réponses produites et relues indépendamment.
+5. Avec un accès autorisé et un quota confirmé, choisir le préréglage de
+   démonstration A/E dans **Expériences**. Montrer le plafond des requêtes,
+   autoriser le lancement et distinguer accord numérique, couverture et
+   exactitude revue. La progression et les figures évoluent au fil des
+   résultats. L’arrêt conserve les essais déjà enregistrés.
+6. Expliquer l’indicateur de Bernoulli Xᵢ, sa fréquence empirique et sa
+   variance p̂(1−p̂). Dans **Fiabilité**, modifier l’exemple explicite de
+   succès et d’échecs, tracer les densités bêta avant et après observation,
+   puis comparer les pertes attendues.
+7. Présenter les mesures disponibles. Si le fournisseur est indisponible,
+   conserver le calcul scénarisé, les tests et le rappel documentaire
+   historique. Marquer tout artefact importé comme historique et signaler
+   les résultats d’inférence et de revue encore manquants.
+8. Montrer la matrice Moulinette et expliquer que les réponses de référence
+   sont vérifiées hors du moteur. Distinguer les cinq tailles de corpus de
+   développement des 82 questions gelées de test ; ne pas présenter les
+   familles générées comme une mesure d’exactitude du modèle.
 
-Dans le terminal, lancer `uv run --locked --offline alea --profile mock`,
-puis utiliser `/demo win`, le même suivi sur la variance, `/trace` et
-`/export`. Pour exporter des figures avec l’extra de visualisation, utiliser
-`/demo normal` puis `/graphs`. Les commandes `/history` et `/resume ID`
-rouvrent une conversation sauvegardée. Les deux interfaces utilisent le même
-moteur et bornent le contexte des tours précédents.
-
-Préparer ces commandes de secours hors ligne avec l’environnement verrouillé.
-
-```sh
-uv run --locked --offline alea diagnose --profile mock
-uv run --locked --offline alea solve --demo variance
-uv run --locked --offline alea solve --demo biased
-uv run --locked --offline alea solve --demo joint
-```
-
-Présenter ce mode comme scénarisé. Les plans sont fournis par les fixtures.
-Les valeurs, par exemple la variance de 8/9 dollar², résultent du moteur
-mathématique exécuté en direct.
+[Protocole de lancement et de reprise](../benchmark.md#local-scientific-laboratory)
 
 ## Questions possibles du jury
 

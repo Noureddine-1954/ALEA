@@ -213,6 +213,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ],
         help="Solve or diagnose inference, check settings, or inspect retrieval.",
     )
+    parser.add_argument("--default-profile", help=argparse.SUPPRESS)
     parser.add_argument("--auth-only", action="store_true", help="Only list models.")
     parser.add_argument(
         "--allow-profile",
@@ -229,7 +230,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--profile",
         metavar="NAME",
-        help="Select a configuration profile (overrides ALEA_PROFILE, default mock).",
+        help="Select a configuration profile (overrides ALEA_PROFILE).",
     )
     parser.add_argument(
         "--set",
@@ -333,7 +334,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             overrides["app.output_format"] = args.format
         try:
             settings = load_settings(
-                args.config, profile=args.profile, overrides=overrides
+                args.config,
+                profile=args.profile,
+                default_profile=args.default_profile,
+                overrides=overrides,
             )
         except ConfigError as error:
             parser.error(str(error))
@@ -430,7 +434,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _solve(
                     question,
                     settings,
-                    trace=args.trace is not False,
+                    trace=(
+                        args.trace
+                        if args.trace is not None
+                        else settings.app.output_format == OutputFormat.JSON
+                    ),
                     no_rag=args.no_rag,
                     no_tools=args.no_tools,
                     excluded_tools=tuple(args.exclude_tool),

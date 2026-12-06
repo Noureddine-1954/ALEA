@@ -237,3 +237,96 @@ Render verification still requires Matplotlib.
   No upstream replay of the reported HTTP 400 or review of unfamiliar
   live responses could be performed. Existing rate-limit evidence comes
   from a different request. See the [acceptance record](FINAL_STATUS.md).
+
+## Real-use follow-up at base 68a572e
+
+| Priority | Audit and acceptance evidence | Work remaining |
+| --- | --- | --- |
+| P0 · Offline verified | The existing web request accepts the two-turn urn input, and the current profile sends nonstreaming JSON-object requests. Fixed loss of provider error classification when the rejected generation makes the error envelope exceed 4 KiB. Unknown provider prose stays private, and a repeated JSON failure stops when the next correction would be identical. | Obtain authorized live evidence for the original HTTP 400. The original payload, response and precise settings are unavailable. |
+| P0 · Offline verified | The Groq retrieval profile omitted required composition tools for the urn. Reserve authorized counting and arithmetic tools for explicit unordered sampling mechanisms within configured budgets. The exact solution gives 1/4 and 5/16 under that profile's retrieval settings using a synthetic plan. Tool exclusions and the existing Solution 1.0 and exercise artifacts are preserved. | Run the real replay and review both modeling and arithmetic for each part. |
+| P0 · Offline verified | Numbered imperatives are validated as exercise parts. A numbered follow-up can carry prior context when it explicitly refers to the previous model. One-shot terminal text now uses the same checked derivation as the web and conversational terminal. Technical output remains available through trace controls. | Review presentation and assumptions against genuinely generated plans across all four chapters. |
+| P0 · Blocked by live access | The public fixture replay and independent review keys cover the reported conversation, fresh prompt, individual parts, similar multicolor sampling, four chapters, a contextual follow-up and ambiguity. The metadata probe returned `authentication/missing_credential` with no upstream request. | Run the replay with fresh authorized credentials and quota, record operational and plan metrics and independently review mathematical correctness and derivations. |
+| P1 · Blocked by live access and review | Existing Stage 06 reasoning, reference data, ablation, graph and academic deliverables remain in place. The new retrieval ordering applies to the targeted sample class, so historical retrieval measurements describe their recorded revisions. | Run the operational and matched A–E pilots, fit and validate reliability only from sufficient reviewed development families, freeze settings, run the held-out campaign and update the scientific figures and defense with genuine results. |
+| P1 · Blocked by source access | The provisional curriculum, bibliography and course mapping are retained. | Reconcile against authorized ENSA material and the identified Ifzarne edition and revise course citations as needed. |
+
+Resume with the [conversational replay protocol](benchmark.md#conversational-development-replay),
+then the [scientific completion plan](COMPLETION_PLAN.md).
+
+## Public release work · 2026-12-06
+
+| Milestone | Implemented and checked | Remaining evidence |
+| --- | --- | --- |
+| R1 · Public commands | `make setup` installs the locked visualization and developer dependencies with local caches. Explicit profile selection is saved separately from the opt-in owner-only Groq credential. Public launches require a selection. The old key file was removed from the Git index, and the credential-shaped value in `.env.example` was removed. | The owners must revoke previously exposed keys. A fresh authorized credential is required for real authentication. |
+| R2 · Documentation and isolated setup | English and French usage guides follow the same Make targets. An isolated Fedora 43 source tree with spaces in its path used a new environment and cache. After preserving the tracked course symlink, setup, repeated setup, configure, doctor, demo, benchmark audit, graphs, test, lint, remove-key, and data-preserving clean were exercised. | Remote clone availability and platforms beyond the recorded Linux environment remain unverified. |
+| R3 · Interface | Preserved the ALEA design. Added keyboard focus to view headings, improved equation overflow and grouped the laboratory controls. Firefox exercised light desktop and dark mobile layouts, two subquestions, normal plots, and the preview. Captures are in the defense figures. The terminal PTY solved both parts and showed command help. | User visual approval remains open. |
+| R4 · Verification | Loopback-only allowlisted verification uses real pytest hooks and serializes jobs. Firefox ran the mathematics group and reported 152 passes and exit 0. The full locked suite and quality gates passed separately. | No remaining offline acceptance blocker identified for the tested paths. |
+| R5 · Scientific laboratory | The existing A–E runner emits trial updates after checkpoints, supports explicit budget previews and cooperative pause/resume, and supplies data-backed numerical, coverage, latency and token views. Firefox previewed ten scheduled trials without launching inference. The pause/resume integration test uses a synthetic transport result. | Genuine provider progress and complete campaign artifacts require fresh access and quota. |
+| R6 · Analysis | Reviewed reports include exact empirical means and variances, conditional correctness, chapter breakdowns and family-paired contrasts. The local reliability view recomputes the labeled illustrative Beta update and expected loss. Figure exports were tested from Firefox. Calibration requires a separately generated reviewed development artifact. | Empirical fit, calibration and loss validation require genuine independent reviews. |
+| R7 · Real evaluation | The hypergeometric reference was recomputed independently as 94/143. No saved outputs matching the new manual testing report were available for review. The metadata probe returned `authentication/missing_credential` before networking. | Run the operational pilot, paired development evaluation and frozen held-out protocol with authorized access and independent review. The 95% overall target remains unevaluated. |
+| R8 · Defense and release | Updated French slides, report and demonstration guide around the same application, observed offline results and explicit evidence boundaries. The source tree has no project-level release license. | Confirm release licensing and citation scope, rehearse authorized live experiments, obtain visual approval, and obtain separate publication authorization. |
+
+## Public inference gateway
+
+- Implemented a Cloudflare Worker that exposes only the allowlisted model
+  listing and Chat Completions routes. A single SQLite-backed Durable Object
+  reserves per-client and global capacity before upstream calls. The Worker
+  validates request size, structure, model and output budget, preserves
+  JSON-object mode and SSE, and forwards only sanitized error details.
+- `make run` now prepares the environment and launches the credential-free
+  gateway profile by default. Existing provider choices and explicit
+  overrides take precedence. The gateway profile sends neither personal
+  provider credentials nor a distributed shared key.
+- Verified `make run` from an isolated source tree with no existing virtual
+  environment, local provider config or inference credentials. It installed
+  locked packages from an isolated dependency cache and reported the missing
+  deployment. The same client reached the local Worker bridge and executed
+  a checked result of 165 through both JSON and SSE with a synthetic upstream.
+- The deployed endpoint remains blocked on an authorized Cloudflare account,
+  a fresh Groq deployment credential and allowed account quota. Keep the
+  public profile fail-closed until the actual HTTPS endpoint is verified.
+  After deployment, repeat the credential-free fresh-clone test against
+  unfamiliar real exercises and verify the mathematical answers independently.
+  [Operator workflow](gateway.md)
+
+## Public repository finalization
+
+- The [public release gate](FINAL_STATUS.md#public-release-gate) is the
+  authoritative checklist. The local index and current publication
+  candidate passed the targeted credential scan. History still contains
+  both exposed locations on the local main and cached origin refs. No
+  revocation confirmation or history rewrite was provided.
+- CI now checks locked Python installs, pytest and subtests, strict
+  typing and lint, a credential-free cold launcher smoke, a current-tree
+  secret scan, a locked Node test run and a Wrangler dry build. The
+  hosted workflow awaits an authorized push. It performs no live inference.
+- Re-verified dependency advisories and updated the vendored KaTeX pair to
+  0.18.2. A package security scan reported zero advisories for the scanned
+  Python and gateway dependencies. The prior historical phase log was
+  renamed to prevent a case-folding collision with this progress file.
+- The draft release retains private and historical evidence outside the
+  publication candidate except for selected genuine figures. The English and French materials use the same commands and release
+  status. The repository license, course and asset permissions, authorized
+  deployment, real smoke test, independent scientific review and
+  publication authorization remain owner-dependent.
+
+## Moulinette and feature freeze
+
+Expanded the catalog to 75 scalar tool-task families and 16 independently
+specified multi-step compositions. The 91-family matrix maps course concept
+IDs, authorized tools, generator method, independent reference implementation,
+difficulty, and composition status. Generated exact-reference corpora at all
+five stages; complete coverage statistics and sample-42 artifacts are recorded
+in [Moulinette](moulinette.md). The A–D runner and frozen curated held-out
+benchmark are unchanged.
+
+Offline Moulinette tests independently check every family at its canonical
+case and across 64 parameter variants, and re-check every row in all five
+staged datasets. Final verification: 600 tests and 96 subtests passed;
+`make setup`, `make test lint benchmark`, `make moulinette-test`, the secret
+scan, six Worker tests and the Wrangler dry build passed. Make now exposes
+generation, guarded evaluation, resume and graph targets. The
+seed-42 development corpora contain 91 represented families at 500/1,000/5,000
+items, all 58 concepts at 500 items and above, and exactly balanced chapter
+counts. Remote token/latency measurements and live-observation graphs still
+require a fresh authorized inference credential and quota; no remote inference
+was launched for this task.

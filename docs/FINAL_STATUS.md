@@ -1,5 +1,8 @@
 # ALEA acceptance status
 
+See the [public release gate](#public-release-gate) for the authoritative
+publication decision. Earlier sections retain historical verification.
+
 The local application and academic demonstration have been verified.
 Scientific acceptance remains pending authorized real-model execution and
 independent review. See the [completion plan](COMPLETION_PLAN.md) for the
@@ -217,3 +220,260 @@ The tests used `PYTHONPATH=src python3 -m pytest -q` with the temporary,
 pytest and Matplotlib caches under the project directory. The commands for
 reproducing the audit, authentication probe, campaigns and review are in
 [the Stage 07.1 protocol](benchmark.md#stage-071-pilot).
+
+## Real-use follow-up at base 68a572e
+
+The original HTTP 400 remains unconfirmed. The current Groq credential
+probe returned `authentication/missing_credential` before any upstream
+request. The replay is prepared for the two-turn fixture, fresh prompt,
+individual subquestions and related exercises. There are zero new live
+completion calls and no observed live latency, token use or correctness.
+
+Two defects were reproduced locally. An oversized provider error body
+could hide a recoverable structured-generation error, and the Groq
+retrieval configuration omitted authorized tools needed by the verified
+urn derivation. Synthetic HTTP tests now cover bounded sanitized error
+classification and stopping before repeating an identical correction.
+With real-profile retrieval and a synthetic plan, the two verified urn
+results agree with independent enumeration at 1/4 and 5/16. The offline
+tests also cover partial results, numbered instructions and follow-up
+context. Web and terminal presentation share the deterministic renderer.
+Mathematical monitoring, held-out accuracy, calibration and official
+course equivalence remain open.
+[Replay and independent checks](benchmark.md#conversational-development-replay)
+
+Locked verification with the visualization extra passed 577 tests and
+96 subtests. Strict mypy, Flake8, Ruff lint and formatting, and
+`git diff --check` passed.
+
+The offline packing diagnostic on all 122 primary development questions
+measured linked-tool recall of 52.60% for BM25 and 69.54% for balanced
+BM25, matching the earlier published figures at the reported precision.
+[Per-question diagnostic](../runs/conversation-retrieval.json)
+
+## Public release verification · 2026-12-06
+
+- **Environment.** Fedora Linux 43 Workstation, CPython 3.14.10, uv
+  0.11.13, Firefox 161.0. An isolated source tree at a path containing
+  spaces started with an empty local uv cache and no virtual environment,
+  provider configuration or credentials. Source transfer preserved Git’s
+  course symlink. The locked setup downloaded dependencies into that tree,
+  verified 88 tools and 65 indexed concepts, and completed a second setup
+  with the same configuration. GitHub clone access and other operating
+  systems were not exercised.
+- **Public commands.** Verified setup, mock configure, doctor, demo, the
+  24-root benchmark preview, PNG/SVG graph exports, the PTY terminal, and
+  `make run` in the isolated tree. A synthetic stored credential had
+  mode 0600. `make clean` preserved the key, configuration and graph
+  evidence, and `make remove-key` removed only the stored key.
+- **Software verification.** 584 locked tests and 96 subtests passed.
+  Strict mypy, Flake8, Ruff lint and formatting, and `git diff --check`
+  passed. The browser reported 152 genuine mathematics test passes.
+  Synthetic integration checks covered campaign checkpoint and resume
+  without treating the trials as live results.
+- **Browser.** Firefox exercised the French desktop at 1320 × 864 CSS
+  pixels and dark mobile at 500 × 764 without a wider document. It decoded
+  both normal graphs, rendered the checked two-part exercise in LaTeX,
+  previewed a ten-trial campaign without starting it, drew grouped charts
+  from the recorded retrieval measurements, and exported the interactive
+  teaching example in both SVG and PNG.
+  [Desktop](soutenance/figures/release-desktop.png) ·
+  [Mobile](soutenance/figures/release-mobile.png) ·
+  [Multi-question](soutenance/figures/release-multi.png) ·
+  [Tests](soutenance/figures/release-tests.png) ·
+  [Campaign preview](soutenance/figures/release-experiments.png) ·
+  [Illustrative reliability](soutenance/figures/release-reliability.png)
+- **Credential hygiene.** Removed `.grok_api_key` from the index and
+  sanitized the credential-shaped value in the tracked `.env.example`.
+  The checked index contains neither match. The original local legacy
+  file and Git history were preserved. Revoke all keys previously exposed
+  in either location.
+- **Scientific status.** The original manual feedback is exploratory.
+  The Groq probe stopped locally before any request because an authorized
+  credential was unavailable. The configured local llama.cpp model-listing
+  probe also reported a connection failure. No live campaign, independent correctness
+  measurement, or empirical reliability fit resulted from this release
+  verification. The independently recomputed hypergeometric reference is
+  `94/143`. The recorded development retrieval recall remains 52.60%
+  and 69.54% for the two documented methods.
+
+## Zero-configuration inference gateway
+
+- The Worker passed six Node tests. Wrangler 4.171.0 bundled it successfully
+  in a dry run. The local Cloudflare runtime exercised the actual SQLite
+  Durable Object and returned HTTP 429 after four same-client requests
+  under a synthetic upstream.
+- In a fresh Fedora source tree with no existing environment, local
+  provider settings or credentials, `make run` installed the locked
+  environment from an isolated dependency cache and selected the public
+  gateway profile. With a loopback Worker and synthetic upstream, the web
+  app returned the independently checked count 165 through both ordinary
+  JSON and streamed SSE. No live inference is implied by that test.
+- The full locked suite passed 586 tests and 96 subtests, plus strict
+  mypy, Flake8, and Ruff lint and formatting. The application sends no
+  local credential through the gateway profile even when a credential
+  environment variable is configured for another profile.
+- No Cloudflare deployment or real upstream call was authorized and
+  available for this verification. The public URL remains unset. Release
+  acceptance requires an authorized deployment with a fresh server-side
+  secret, a verified URL and a credential-free real-model smoke test.
+  [Deployment and verification workflow](gateway.md)
+
+## Public release gate
+
+**Recommendation: keep version 0.1.0 as an unpublished candidate.** The
+local software and documentation are ready for maintainer review. Live
+availability, scientific acceptance, redistribution rights and credential
+remediation remain release gates.
+
+| Gate | Evidence or required owner action |
+| --- | --- |
+| [x] Local installation and launch | A fresh source copy at a path with spaces started without a virtual environment, dependency cache, credentials or preferences. On Fedora 43 with Python 3.14.10 and uv 0.11.13, `python3 scripts/release_smoke.py` exited 0. It installed locked dependencies through `make run`, checked the gateway selection and explicit mock mode, solved the two-part exercise, verified terminal JSON, exported SVG/PNG and ran the mathematical pytest group through the local API. |
+| [x] Local quality and dependency checks | `make test` passed 587 tests and 96 subtests. `make lint benchmark` exited 0. The Python audit scanned 26 entries without reported advisories, and the locked gateway npm audit reported zero advisories. Vendored KaTeX 0.18.2 addresses the known advisory affecting the older copy. |
+| [x] Gateway transport and quota | `npm ci --no-audit`, `npm test` and `npm run build:check` succeeded. There were six Node tests. Wrangler 4.171.0 performed a dry build. Local Workerd returned HTTP 429 on the fifth same-client request. A separate fresh-source loopback test obtained the exact count 165 through JSON and SSE with a synthetic upstream. |
+| [x] Browser and evidence | Firefox 161.0 rendered KaTeX 0.18.2, both normal plots and the two-part solution. It ran all 152 mathematics tests through the browser, previewed ten trials without authorizing inference, and exported the illustrative reliability graph in SVG and PNG. Captures cover 1320 × 864 desktop and 500 × 764 dark mobile. [Conversation](soutenance/figures/release-desktop.png) · [Multi-question](soutenance/figures/release-multi.png) · [Mobile](soutenance/figures/release-mobile.png) · [Tests](soutenance/figures/release-tests.png) · [Experiments](soutenance/figures/release-experiments.png) |
+| [x] Reproducible offline science | Reference keys and family splits passed the local tests. The 24-question development selection had 18 automatic targets and six rubrics. A separate full-development retrieval check reproduced 52.60% and 69.54% mean linked-tool recall on 122 primary questions. [Measured retrieval figure](soutenance/figures/release-retrieval.svg) · [Protocol](benchmark.md#release-evidence) |
+| [ ] Hosted verification | The read-only GitHub Actions workflow is configured. Record its first successful run after an authorized push. Verify a real anonymous clone after visibility is approved. Only Fedora Linux was exercised locally. |
+| [ ] Historical credentials | Revoke affected Groq credentials, review usage and confirm revocation privately. Authorize a fresh public history or a coordinated rewrite. Re-scan published refs before sharing the repository. [Security remediation](../SECURITY.md#historical-findings-and-remediation) |
+| [ ] Licensing and attribution | Approve a license for the original code and confirm rights for course notes, exercises and keys, academic materials, branding and screenshots. MIT is recommended for the original code. [Third-party notices](../THIRD_PARTY_NOTICES.md) |
+| [ ] Real gateway launch | Authorize Cloudflare and Groq accounts and a cost envelope. Deploy with the switch off, install a fresh server-side secret, enable the gateway, and record its actual HTTPS URL. Verify unfamiliar exercises from a credential-free clone through JSON and SSE. [Runbook](gateway.md#operator-deployment) |
+| [ ] Reviewed scientific evidence | Complete the authorized operational pilot, matched A–E development runs and a frozen held-out run. Report independent correctness, coverage, latency, tokens and family-aware uncertainty. The offline figures and reports above do not measure real inference accuracy. |
+| [ ] Publication | Approve the updated captures and final French defense, then authorize the repository visibility, push, tag and announcement separately. [Release draft](release-notes.md) |
+
+### Release tree audit
+
+The audited publication candidate comprised 215 paths and approximately
+3.35 MB of regular-file content, including genuine captures and bundled math
+fonts. The count excludes ignored environments, downloads and local
+credentials. Files were reviewed by the role below rather than moving
+working packages for appearance.
+
+- **Production.** `src/alea/`, `gateway/worker.mjs` and `gateway/wrangler.toml`.
+  The mathematical engine, solution contract and evaluator architecture
+  are retained. The live laboratory now presents provider counts in their
+  matching column and separates executed-tool counts from reviewed tool selection.
+- **Configuration and verification.** `config/`, the Makefile, both package
+  lockfiles, `.github/workflows/`, Python tests and Worker tests.
+  Mock, local, direct and gateway profiles have distinct valid uses. No
+  profile was dropped. The KAGGLE launcher and experiment variants remain
+  opt-in development infrastructure.
+- **Public guides and academic assets.** README files and linked current
+  architecture, security, contribution, gateway and course documentation,
+  along with the French defense and selected browser captures. Renamed
+  the lowercase `docs/progress.md` to `docs/phase-history.md` to preserve it
+  without colliding with `docs/PROGRESS.md` on case-insensitive filesystems.
+- **Evidence and development scratch material.** The reference dataset
+  and selected plots are reproducible candidates. The two old root files
+  `res` and `script.bash` remain for the owner’s review. The script is
+  a historical note that reads an old local key path. Use the supported
+  commands in the public README instead. Their historical
+  exploratory answer and replacement workflow are documented in the benchmark
+  protocol. No user-created material was deleted.
+- **Generated and private material.** Package environments, npm installs,
+  caches, private sources, credentials, conversation storage and raw
+  experiment outputs are ignored. The limited credential scan passed
+  on the current working tree and index. Its history mode exited 1
+  for the known affected commits. No remote ref, deployment, history
+  or repository visibility was changed.
+
+## Moulinette verification and feature freeze
+
+Validated all 200 generated keys with independent formula checks. In a
+16-trial synthetic integration, the evaluator interrupted after five trials,
+resumed the remaining eleven, and verified all four provider resource
+boundaries, including local calculation in arms C and D. The two SVGs in
+the local Moulinette verification run describe the synthetic fixture only.
+
+Feature freeze begins after this verification. Subsequent work is limited to
+demonstrated bug fixes, scientific evaluation, security remediation,
+documentation, presentation and public-release acceptance. The live
+Moulinette campaign requires owner approval of the budget and provider
+access, followed by independent review. The publication blockers remain
+listed in the public release gate above.
+[Commands and request bounds](moulinette.md)
+
+## Final experimental validation update — 2026-12-06
+
+- Extended deterministic generation to balanced stages of 8, 100, 500,
+  1,000 and 5,000 cases. Tests independently verify exact keys at all five
+  sizes using closed-form counting and probability formulas. The curated
+  held-out dataset and its files were not changed.
+- The A–D factorial runner and its checkpoint behavior were preserved; the
+  existing synthetic integration remains the only checkpoint/resume evidence
+  available in this environment. It checks that each paired arm receives the
+  intended notes/tool masks. No new remote experiment was started.
+- At this earlier checkpoint, verification reported 599 passed tests and
+  coverage was still limited to four templates. The later Moulinette sections
+  below supersede that dataset status and give the final regenerated coverage.
+- **Remote blocker:** no `GROQ_API_KEY` environment credential or local ALEA
+  credential file was present. No live pilot, observed token/latency
+  measurement or genuine evaluation graph exists. The SVGs in
+  `runs/moulinette-verification.YSCuAo/` are synthetic fixtures. Do not report
+  them as real model performance.
+- Remaining owner actions: provide a fresh authorized inference credential
+  and quota or authorize an available nonbillable endpoint; review the pilot's
+  measured workload before any larger run; independently review mathematical
+  modeling/explanations; and approve any later public release. No deployment,
+  publication or push was performed.
+
+## Moulinette diversity resolution — 2026-12-06
+
+- Replaced the four-template coverage with 75 registry-backed scalar
+  probability task families and 16 separately specified multi-step families
+  (91 total). The generated family matrix is
+  [moulinette-coverage.csv](moulinette-coverage.csv); it links chapter,
+  concept IDs, authorized tool(s), generator, independent oracle, difficulty
+  and multi-step status.
+- Generated seed-42 datasets of 8, 100, 500, 1,000 and 5,000 items. Each is
+  balanced 1:1 across COMB, PROB, DISCRETE and CONTINUOUS. Coverage is 8, 86,
+  91, 91 and 91 families; 11, 57, 58, 58 and 58 concepts; and 4, 16, 88,
+  178 and 888 multi-step cases. Detailed family and concept counts are in
+  `runs/moulinette-diverse-coverage.json` (local generated artifact).
+- Added an independent reference calculator that does not import ALEA's
+  registry or mathematical implementation. It uses independent formulas,
+  exact finite enumeration/sums, standard-library normal numerical methods,
+  and an expanded power-basis exact density integral. Tests independently
+  verify each family across 64 variants and re-evaluate every generated row
+  at each stage. The held-out dataset remains unchanged.
+- Remote inference and live scientific graphs remain pending owner-authorized
+  credentials and quota. The generated data and synthetic A–D test results
+  are not live model observations and do not support an accuracy claim.
+- Final offline verification after corpus regeneration: full pytest reported
+  600 passed and 96 passed subtests. `make lint-strict`, Ruff check, Ruff
+  format check, and `git diff --check` passed. The five seed-42 corpus files
+  were regenerated after the catalog stabilized; each has exactly one
+  quarter of its rows from each chapter. No provider calls were made.
+
+## Release-candidate consolidation — 2026-12-06
+
+- Added Make targets for offline generation, Moulinette tests, explicitly
+  authorized A–D evaluation, checkpoint resume and graph regeneration.
+  Remote targets require `AUTHORIZE=1`; all five generation sizes were
+  exercised through `make` and produced their expected balanced chapter
+  counts. The committed documentation uses those commands.
+- Updated the English and French READMEs, architecture flow, French report,
+  defense guide and slides with the 91-family/58-concept coverage and the
+  distinction between generated development data and the frozen curated
+  held-out benchmark.
+- Final local gates: `make setup` (51 tests), `make test lint benchmark`
+  (600 tests, strict typing, Flake8, Ruff, formatting and offline 24-question
+  audit), `make moulinette-test` (13 tests), publishable-file secret scan,
+  six Cloudflare Worker tests and Wrangler dry build all passed. The dry build
+  did not deploy. The held-out dataset was not changed.
+- No real provider inference or measured model accuracy was produced. Current
+  generated-corpus statistics, request ceilings and development-only limits
+  are documented in [Moulinette](moulinette.md).
+
+### Owner actions blocking public release
+
+1. Deploy the Worker, set a fresh Groq key as a server-side secret, configure
+   the verified gateway URL, and pass the credential-free real-inference
+   smoke test. The gateway is not deployed for this checkout.
+2. Provide authorized quota and run the staged live A–D evaluation, followed
+   by independent review and the separate frozen held-out protocol. Do not
+   report model accuracy before those observations and reviews exist.
+3. Confirm revocation of the previously exposed credential and settle the
+   project license and redistribution permissions for course and other
+   third-party material before public publication.
+4. Authorize any eventual push or public release. No deployment, push,
+   history rewrite or publication occurred in this work.

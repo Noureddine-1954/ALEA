@@ -11,7 +11,11 @@ from time import monotonic
 from types import UnionType
 from typing import TYPE_CHECKING, Literal, get_args, get_origin
 
-from alea.agent.http_provider import ChatProvider, GenerationError
+from alea.agent.http_provider import (
+    GATEWAY_UNCONFIGURED,
+    ChatProvider,
+    GenerationError,
+)
 from alea.agent.plans import (
     DirectAnswer,
     Outcome,
@@ -343,7 +347,9 @@ def solve(
     ):
         answer.status = "backend_unavailable"
         answer.message = (
-            "Configured provider is unavailable. Check model.id and model.base_url."
+            GATEWAY_UNCONFIGURED
+            if settings.profile == "gateway" and not settings.model.base_url
+            else "Provider unavailable. Check model.id and model.base_url."
         )
         return answer
     if len(question) > settings.app.max_question_chars:
@@ -518,6 +524,11 @@ def solve(
             except (ValueError, TypeError) as error:
                 if isinstance(error, GenerationError):
                     answer.diagnostic = error.diagnostic
+                    if (
+                        feedback == f"structure: {error}"
+                        and not request.previous_response
+                    ):
+                        break
                 category = (
                     "model consistency"
                     if isinstance(error, SemanticError)

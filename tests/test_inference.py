@@ -172,7 +172,7 @@ def test_http_400_diagnostics_do_not_echo_private_provider_error(
                 "type": "invalid_request_error",
                 "code": code,
                 "message": "Rejected private exercise and token secret-123",
-                "failed_generation": "Private model output",
+                "failed_generation": "Private model output" * 400,
             }
         }
     ).encode()
@@ -271,7 +271,6 @@ def test_cli_english_and_interruption(
                 "solve",
                 "--demo",
                 "arrangements",
-                "--no-trace",
                 "--set",
                 "app.language",
                 "en",
@@ -280,7 +279,10 @@ def test_cli_english_and_interruption(
         == 0
     )
     result = capsys.readouterr().out
-    assert "Result (count) = 336" in result and "COMB-ARRANGEMENT-001" in result
+    assert "the exact result is 336" in result and "Order matters" in result
+    assert "COMB-ARRANGEMENT-001" not in result
+    assert main(["solve", "--demo", "arrangements", "--trace"]) == 0
+    assert "COMB-ARRANGEMENT-001" in capsys.readouterr().out
     interrupted = MagicMock()
     interrupted.isatty.return_value = True
     interrupted.readline.side_effect = KeyboardInterrupt
@@ -421,3 +423,67 @@ def test_retry_wait_is_recorded_separately_from_inference(
     assert call.seconds == 0.5
     assert call.retry_wait_seconds == 2
     assert call.transport_attempts == 2
+
+
+def test_repeated_generation_rejection_does_not_resend_same_correction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bad = response("", status=400)
+    bad.read.return_value = b'{"error":{"code":"json_validate_failed"}}'
+    factory = mock_connection(monkeypatch, REMOTE, bad, bad)
+    answer = solve(LOSS, REMOTE)
+    assert answer.status == "validation_failed"
+    assert factory.call_count == 2
+    assert answer.diagnostic is not None
+    assert answer.diagnostic["code"] == "json_validate_failed"
+
+
+def test_gateway_sends_no_client_credential(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = load_settings(
+        profile="gateway",
+        environ={},
+        overrides={
+            "model.base_url": "https://gateway.example/v1",
+            "model.api_key_env": "GROQ_API_KEY",
+        },
+    )
+    monkeypatch.setenv("GROQ_API_KEY", "synthetic-groq-credential")
+    monkeypatch.setenv("ALEA_API_KEY", "synthetic-other-credential")
+    factory = mock_connection(monkeypatch, settings, response(json.dumps(PLAN)))
+    answer = solve(LOSS, settings)
+    assert answer.status == "solved"
+    kwargs = factory.return_value.request.call_args.kwargs
+    assert "Authorization" not in kwargs["headers"]
+    packet = json.loads(kwargs["body"])
+    assert packet["response_format"] == {"type": "json_object"}
+    assert "credential" not in kwargs["body"].decode()
+
+
+def test_unconfigured_gateway_never_falls_back_to_mock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = load_settings(
+        default_profile="gateway",
+        environ={},
+        overrides={"model.base_url": ""},
+    )
+    factory = mock_connection(monkeypatch, settings)
+    answer = solve(LOSS, settings)
+    assert answer.status == "backend_unavailable"
+    assert "gateway" in answer.message and "deployed endpoint" in answer.message
+    factory.assert_not_called()
+
+
+def test_daily_quota_reports_recovery_without_retrying(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = replace(REMOTE, model=replace(REMOTE.model, rate_limit_retries=1))
+    rejected = response("", status=429)
+    rejected.getheader.return_value = "72000"
+    factory = mock_connection(monkeypatch, settings, rejected)
+    answer = solve(LOSS, settings)
+    assert answer.status == "backend_unavailable"
+    assert "Retry in 72000 seconds" in answer.message
+    assert answer.diagnostic is not None
+    assert answer.diagnostic["retry_after_seconds"] == 72_000
+    factory.assert_called_once()

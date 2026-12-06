@@ -14,10 +14,16 @@ from urllib.parse import urlsplit
 from alea.agent.plans import PlanError, decode_json
 from alea.agent.provider import ProviderError, Request
 from alea.agent.schema import plan_schema
+from alea.credentials import read_token, valid_token
 from alea.mathematics.validation import MathLimitError
 from alea.retrieval import evidence
 from alea.settings import Backend, Settings, StructuredOutput
 
+MAX_ERROR_BYTES = 65536
+GATEWAY_UNCONFIGURED = (
+    "The public ALEA gateway has no deployed endpoint in this release. "
+    "Use an authorized provider or explicitly select mock mode."
+)
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
@@ -29,14 +35,25 @@ class RateLimited(ProviderError):
     def __init__(
         self, retry_after: str | None, diagnostic: dict[str, object] | None = None
     ) -> None:
-        super().__init__("Inference request failed (HTTP 429)", diagnostic=diagnostic)
         self.delay = (
             int(retry_after)
             if isinstance(retry_after, str)
-            and len(retry_after) <= 4
+            and len(retry_after) <= 5
             and retry_after.isascii()
             and retry_after.isdecimal()
             else None
+        )
+        if self.delay is not None and self.delay > 86_400:
+            self.delay = None
+        if diagnostic is not None:
+            diagnostic["retry_after_seconds"] = self.delay
+        recovery = (
+            f"Retry in {self.delay} seconds or select another configured provider."
+            if self.delay is not None
+            else "Try again later or select another configured provider."
+        )
+        super().__init__(
+            f"Inference request failed (HTTP 429). {recovery}", diagnostic=diagnostic
         )
 
 
@@ -51,8 +68,8 @@ def _rejection(response: http.client.HTTPResponse) -> dict[str, object]:
     status = response.status
     error: dict[str, object] = {}
     try:
-        raw = response.read(4097)
-        if isinstance(raw, bytes) and len(raw) <= 4096:
+        raw = response.read(MAX_ERROR_BYTES + 1)
+        if isinstance(raw, bytes) and len(raw) <= MAX_ERROR_BYTES:
             body = decode_json(raw.decode("utf-8"))
             if isinstance(body, dict) and isinstance(body.get("error"), dict):
                 error = body["error"]
@@ -69,6 +86,11 @@ def _rejection(response: http.client.HTTPResponse) -> dict[str, object]:
         "unsupported_parameter": "The provider does not support the parameter.",
         "invalid_parameter": "The provider rejected a configured request parameter.",
         "insufficient_quota": "The account has insufficient quota.",
+        "gateway_disabled": "The public ALEA gateway is unavailable.",
+        "gateway_upstream_auth": "The gateway operator must check upstream access.",
+        "gateway_upstream_unavailable": "The gateway could not reach the provider.",
+        "gateway_quota_unavailable": "The gateway quota service is unavailable.",
+        "gateway_client_unavailable": "The gateway could not identify the client.",
     }
     code = error.get("code")
     provider_type = error.get("type")
@@ -128,6 +150,7 @@ class InferenceCall:
     transport_attempts: int = 1
     retry_wait_seconds: float = 0.0
     operational_failure: str | None = None
+    prompt_bytes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -343,6 +366,7 @@ class ChatProvider:
                     attempts,
                     retry_wait,
                     failure,
+                    len(body),
                 )
             )
 
@@ -385,6 +409,8 @@ class ChatProvider:
             host, port = url.hostname, url.port
         except ValueError as error:
             raise ProviderError("Invalid inference endpoint") from error
+        if self.settings.profile == "gateway" and not model.base_url:
+            raise ProviderError(GATEWAY_UNCONFIGURED)
         if not model.id.strip() or not host or url.scheme not in {"http", "https"}:
             raise ProviderError("Configure model.id and model.base_url")
         if url.username is not None or url.query or url.fragment:
@@ -403,9 +429,37 @@ class ChatProvider:
                 )
         if not loopback and url.scheme != "https":
             raise ProviderError("Use HTTPS or an authorized loopback tunnel")
-        token = os.environ.get(model.api_key_env, "")
+        token = (
+            os.environ.get(model.api_key_env, "")
+            if model.api_key_env and self.settings.profile != "gateway"
+            else ""
+        )
+        if (
+            model.api_key_env not in os.environ
+            and self.settings.profile == "groq"
+            and model.api_key_env == "GROQ_API_KEY"
+            and model.base_url.rstrip("/") == "https://api.groq.com/openai/v1"
+        ):
+            try:
+                token = read_token()
+            except (OSError, ValueError) as error:
+                message = "Cannot use saved Groq credential. Run make configure."
+                raise AuthenticationError(
+                    message,
+                    diagnostic={
+                        "category": "authentication",
+                        "code": "invalid_saved_credential",
+                        "type": None,
+                        "http_status": None,
+                        "message": message,
+                    },
+                ) from error
         if host == "api.groq.com" and not token:
-            message = f"Set {model.api_key_env} in the environment"
+            message = (
+                "Use the direct Groq profile for api.groq.com."
+                if self.settings.profile == "gateway"
+                else f"Set {model.api_key_env} in the environment"
+            )
             raise AuthenticationError(
                 message,
                 diagnostic={
@@ -416,9 +470,7 @@ class ChatProvider:
                     "message": message,
                 },
             )
-        if token and (
-            not token.isascii() or any(not 33 <= ord(c) <= 126 for c in token)
-        ):
+        if token and not valid_token(token):
             message = "Invalid inference API key format"
             raise AuthenticationError(
                 message,
@@ -458,7 +510,11 @@ class ChatProvider:
                     if status in (401, 403):
                         raise AuthenticationError(
                             f"Inference authentication failed (HTTP {status}). "
-                            f"Check {model.api_key_env} and its endpoint access.",
+                            + (
+                                f"Check {model.api_key_env} and its endpoint access."
+                                if model.api_key_env
+                                else "Check public gateway access."
+                            ),
                             diagnostic=diagnostic,
                         )
                     if diagnostic["category"] == "generation":

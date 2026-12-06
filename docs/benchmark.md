@@ -394,3 +394,128 @@ déterministe de 2 000 tirages de familles donne un intervalle descriptif
 à 95 %. Cela préserve la corrélation entre exercices apparentés. Le rapport
 indique aussi les effectifs, les gains et les pertes bruts. Les intervalles
 sont exploratoires et ne corrigent pas les comparaisons multiples.
+
+## Conversational development replay
+
+The urn and coin reports are development regressions. The other cases in
+`scripts/conversation_regression.py` probe related but different models.
+The replay uses the same planner, retrieval, provider and checked result
+projection as the conversational application. It records per-call latency,
+payload byte count, reported tokens, operational failure, plan attempts and
+the final presentation. The script loads credentials from the configured
+environment through the standard provider. It stops at the metadata probe
+unless the configured model is accessible and disables paid requests.
+
+With authorized access and quota for the public fixture inputs, run from
+the project root.
+
+```bash
+mkdir -p runs
+uv run --locked --offline python scripts/conversation_regression.py \
+  --allow-network > runs/conversation-regression.jsonl
+uv run --locked --offline python scripts/conversation_regression.py \
+  --allow-network --case urn_conversation --forward-history \
+  > runs/conversation-forced-history.jsonl
+```
+
+The first run replays the observed two preceding coin turns through the
+current context filter, then tests a fresh conversation and each standalone
+subquestion. The second replay forces the same two summaries into the
+provider context to isolate the serialization effect. The original
+provider payload, error body and exact application settings were unavailable
+for this comparison. The current default sends a system message plus one
+JSON-encoded user message, uses nonstreaming JSON-object mode and caps
+generated tokens at 2048 in the Groq profile. A missing credential produces
+a local diagnostic and zero completion calls.
+
+Review the checked results against the independent keys below. Review the
+visible derivation separately for event definitions, premises, choice of law
+and valid substitutions. Mark a case correct only when every requested
+quantity or clarification and its derivation passes review. Count failed
+calls separately using `operational_failure`; count rows with no valid plan
+separately from arithmetic or derivation failures. Calculate wall-time median
+and p95 from `elapsed_seconds`, and sum reported token counts with the number
+of calls missing usage. Keep failures in the denominator, and report fixture
+results apart from the family-held-out evaluation.
+
+| Case | Independent check |
+| --- | --- |
+| Coin union and intersection | For one toss the two outcomes exhaust the sample space and are mutually exclusive, giving 1 and 0. |
+| Urn cases | The first count is 5·3·2 of 120. For the second, 20 eligible draws contain two reds and a green, out of 120−56 draws containing green. |
+| Cards | Exactly two yellow cards gives 15·21/715 = 63/143. With a black card, count 15·(21−6) draws among 715−210, giving 45/101. |
+| Combinatorics | Select an unordered four-element subset of eleven, giving 330. |
+| Independence | The product (2/7)(3/8) gives 3/28. |
+| Bayes | The defect weights are 1/30 and 1/15. Divide the second by their sum to get 2/3. |
+| Discrete and follow-up | Enumerate the eight equally likely toss sequences. Three have exactly two heads and four have at least two. |
+| Continuous | Integrate 3e⁻³ˣ over the given interval, obtaining e⁻¹−e⁻². |
+| Moments | Weighted first and second moments are 1/2 and 5. Variance is 19/4. |
+| Ambiguity | Ask for the number of tosses and the governing coin model if needed. |
+
+## Local scientific laboratory
+
+Use `make run` with an authorized real profile selected, then open
+**Experiments**. The shell evaluator and laboratory write the same reference
+manifest, checkpoints and reports. The web launcher is `make web`; the
+lower-level `python -m alea.web` serves chat and verification without
+attaching the evaluator.
+
+| Preset | Scope and configuration |
+| --- | --- |
+| Quick | Five development roots, one per chapter plus one multi-step root, paired A/E |
+| Development | The frozen 24-root family-separated development selection at the chosen seed, paired A–E |
+| Retrieval | The same 24 roots, D with BM25 versus D-balanced |
+| Full development | All 122 primary development roots, paired A–E |
+| Frozen held-out | All 82 primary held-out roots, using the launcher’s predeclared settings |
+| Custom development | Seeded sample of primary development roots filtered by chapter, difficulty and category, with selected resource arms |
+
+Preview the dataset, repetitions, resource arms, request ceiling and total
+output-token ceiling before authorizing a launch. The request ceiling includes
+configured corrections and rate-limit retries. Actual token counts are only
+available if the provider reports them. The laboratory never queries an account
+quota. Check quota and terms independently. A configured billable run uses
+the existing separately authorized shell protocol.
+
+Stop requests take effect before the next trial. The in-flight trial may finish
+or reach its timeout. Completed trials are flushed to the checkpoint. Enter
+the displayed campaign ID and the same preset, profile and parameters to
+resume. The manifest verifies the dataset, model, prompt and effective
+configuration. Results are written under `runs/laboratory/ID`. The numerical
+graphs use scorable results and expose missing observations. No unreviewed
+numerical agreement is counted as independently reviewed correctness.
+
+Generate a mathematical review packet from a completed campaign with the
+existing `alea.evaluation.pilot_review` commands above. A completed review
+must cover all answered trials and match the exact result bytes. The report
+records empirical Bernoulli mean and variance over well-posed trials and
+family-cluster contrasts. Load it with
+`make web ARGS='--reviewed-report runs/REVIEW.json'`. A reviewed development
+calibration report can also be loaded through `--calibration-report`.
+Reliability estimates used by the solver still require an independently
+validated, compatible development fit. The interactive Beta and loss plots
+are explicitly illustrative.
+
+The distinct **Automated tests** view runs allowlisted project test groups
+and quality gates. It reports pytest hook events from the running process.
+These checks verify software behavior. The scientific protocol below and
+independent review establish complete-agent accuracy.
+
+## Release evidence
+
+The [published candidate figure](soutenance/figures/release-retrieval.svg)
+uses all 122 primary development questions. It compares the two retrieval
+packing strategies against evaluator-only concept and tool labels. There
+are no inference calls and no overall-accuracy estimate in this figure.
+
+```sh
+mkdir -p runs
+uv run --locked --offline --extra visualization python -m alea.evaluation.retrieval_pilot \
+  --profile mock --full --plot docs/soutenance/figures/release-retrieval.svg \
+  > runs/release-retrieval.json
+```
+
+The historical root file `res` records one exploratory response on the
+seven-red/five-blue urn. Its checked value agrees with the independent
+count C(7,3)C(5,1)/C(12,4) = 175/495 = 35/99. It has no frozen protocol
+or independent reviewed outcome and is excluded from reported accuracy.
+The adjacent `script.bash` is an old local reproduction note. Use the
+current provider and replay instructions above.

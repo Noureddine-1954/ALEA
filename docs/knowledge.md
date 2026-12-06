@@ -1,6 +1,6 @@
 # Course ingestion and provenance
 
-ALEA defaults to the knowledge directory. The current corpus contains 61
+ALEA defaults to the knowledge directory. The current corpus contains 65
 provisional notes and no supplied professor documents. The compatibility path
 knowledge/cours.md still opens the provisional file. Recursive indexing
 skips that symlink.

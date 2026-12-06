@@ -36,5 +36,5 @@ def plot_rates(
     axis.set(title=title, ylabel="Rate", ylim=(0, 1))
     axis.set_xticks(range(len(categories)), categories)
     axis.legend()
-    with path.open("xb") as output:
+    with path.open("wb") as output:
         figure.savefig(output, format=path.suffix[1:])

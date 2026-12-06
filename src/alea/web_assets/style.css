@@ -200,3 +200,28 @@ input[type=checkbox]{accent-color:var(--green)}
   .user-message{margin-left:2%}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+
+.lab-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px;margin:18px 0}
+.lab-form[hidden]{display:none}
+.lab-form .lab-form{grid-column:1/-1;margin:0}
+.lab-form label{display:grid;align-content:start;gap:5px;font-size:.91rem;color:var(--muted)}
+.lab-form input,.lab-form select{width:100%;min-width:0;margin:0;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--panel)}
+.lab-actions{display:flex;flex-wrap:wrap;align-items:start;gap:8px;margin:12px 0}
+.lab-actions button,.lab-chart button{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+.lab-preview{flex-basis:100%}
+.lab-results{overflow:auto}
+.lab-results table{min-width:max-content}
+.lab-chart{margin:18px 0;padding:12px;border:1px solid var(--line);border-radius:10px}
+.lab-chart svg{display:block;width:100%;max-height:340px}
+.lab-chart button{margin:4px}
+.lab-details pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.assistant-body{line-height:1.6}
+.assistant-body h3{line-height:1.35;margin:1.15rem 0 .55rem}
+.assistant-body p:has(> .katex:only-child){max-width:100%;overflow-x:auto;padding:3px 0;scrollbar-width:thin}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.secondary h1:focus{outline:none}
+@media(min-width:540px){.lab-form .lab-provider{grid-column:span 2}}
+
+.equation-block{max-width:100%;overflow-x:auto}
+.equation-block .katex-display{overflow:visible;margin:.6em 0;padding:.25em 0}

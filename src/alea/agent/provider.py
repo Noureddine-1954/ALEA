@@ -25,6 +25,14 @@ MOMENT = (
 )
 MEAN = MOMENT.format("l’espérance")
 VAR = MOMENT.format("la variance")
+MOMENT_QUESTIONS = (
+    "Calculez l’espérance du gain.",
+    "Calculez la variance de la loi discrète du gain.",
+)
+MOMENTS = (
+    "Pour un dé équilibré, soit X le gain net de +1 sur 5 ou 6 et −1 sinon.\n"
+    f"1. {MOMENT_QUESTIONS[0]}\n2. {MOMENT_QUESTIONS[1]}"
+)
 BIASED = "Quelle est la probabilité de faire 5 ou 6 avec un dé biaisé ?"
 COMBINATIONS = (
     "How many unordered combinations of 3 from 8 distinct objects without replacement?"
@@ -40,6 +48,7 @@ DEMO_QUESTIONS = {
     "loss": LOSS,
     "mean": MEAN,
     "variance": VAR,
+    "moments": MOMENTS,
     "biased": BIASED,
     "combinations": COMBINATIONS,
     "arrangements": ARRANGEMENTS,
@@ -153,7 +162,7 @@ class MockProvider:
                     ),
                 )
             )
-        if question not in (WIN, LOSS, MEAN, VAR):
+        if question not in (WIN, LOSS, MEAN, VAR, MOMENTS):
             return json.dumps(
                 dict(
                     status="unsupported",
@@ -167,10 +176,12 @@ class MockProvider:
         required = {"uniform_probability"}
         if question == LOSS:
             required.add("complement_probability")
-        if question == MEAN:
-            required.add("expectation")
-        if question == VAR:
-            required.add("variance")
+        moment_tools = {
+            MEAN: ("expectation",),
+            VAR: ("variance",),
+            MOMENTS: ("expectation", "variance"),
+        }.get(question, ())
+        required.update(moment_tools)
 
         if not required.issubset(request.registry):
             return json.dumps(
@@ -198,7 +209,7 @@ class MockProvider:
             steps.append(
                 _step(request, "loss", "complement_probability", p={"ref": "win"})
             )
-        if question in (MEAN, VAR):
+        if moment_tools:
             steps.append(
                 _step(
                     request,
@@ -208,13 +219,14 @@ class MockProvider:
                     total=len(faces),
                 )
             )
-            steps.append(
+            steps.extend(
                 _step(
                     request,
-                    "moment",
-                    "expectation" if question == MEAN else "variance",
+                    tool if question == MOMENTS else "moment",
+                    tool,
                     distribution=[[1, {"ref": "win"}], [-1, {"ref": "loss"}]],
                 )
+                for tool in moment_tools
             )
         assumptions = (
             [
@@ -222,7 +234,7 @@ class MockProvider:
                 if french
                 else "The standard six-sided die is fair."
             ]
-            if question == WIN
+            if question in (WIN, MOMENTS)
             else []
         )
         if any(step["tool"] not in request.registry for step in steps):
@@ -253,6 +265,7 @@ class MockProvider:
             LOSS: "perdre si 5 et 6 gagnent",
             MEAN: "gain net de +1 sur 5 ou 6 et −1 sinon",
             VAR: "gain net de +1 sur 5 ou 6 et −1 sinon",
+            MOMENTS: "gain net de +1 sur 5 ou 6 et −1 sinon",
         }
         plan: dict[str, object] = dict(
             status="ready",
@@ -260,6 +273,12 @@ class MockProvider:
             answer_ref=steps[-1]["id"],
             assumptions=assumptions,
         )
+        if question == MOMENTS:
+            plan["answer_ref"] = moment_tools[0]
+            plan["outcomes"] = [
+                dict(question=part, answer_ref=tool, issue="")
+                for part, tool in zip(MOMENT_QUESTIONS, moment_tools, strict=True)
+            ]
         if question == request.question.strip() and any(
             hit.concept.source_id == "RV-NET-GAIN-001" for hit in request.context.hits
         ):

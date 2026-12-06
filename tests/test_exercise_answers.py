@@ -11,6 +11,9 @@ from alea.agent import solve
 from alea.agent.explain import explanation
 from alea.agent.provider import MockProvider
 from alea.config import load_settings
+from alea.conversation import Turn, followup_history
+from alea.registry import TOOL_REGISTRY
+from alea.retrieval import retrieve
 from alea.settings import Language
 from alea.solution import ExerciseSolution, Quantity, Rational
 from alea.solution_adapter import exercise_from_answer
@@ -132,10 +135,11 @@ def test_one_failed_part_does_not_erase_independent_result() -> None:
     assert exercise.parts[1].answer_ref is None and exercise.parts[1].issue
 
 
-def test_numbered_exercise_cannot_silently_return_only_one_part() -> None:
+@pytest.mark.parametrize("question", [URN, URN.replace(" ?", ".")])
+def test_numbered_exercise_cannot_silently_return_only_one_part(question: str) -> None:
     plan = json.loads(urn_plan())
     plan.pop("outcomes")
-    answer = solve(URN, SETTINGS, MockProvider(responses=(json.dumps(plan),)))
+    answer = solve(question, SETTINGS, MockProvider(responses=(json.dumps(plan),)))
     assert answer.status == "validation_failed"
     assert not answer.trace and "every numbered subquestion" in answer.message
 
@@ -195,6 +199,43 @@ def test_coin_derivation_states_single_toss_assumption(favorable: int) -> None:
     )
     result = solve(question, SETTINGS, MockProvider(responses=(plan,)))
     text = explanation(result, Language.FR, latex=True)
-    assert "un seul lancer" in text and "issues favorables" in text
+    assert "un seul lancer" in text
+    assert (r"\Omega" if favorable else r"\varnothing") in text
+    assert "équiprobables" not in text
     assert "uniform_probability" not in text
     assert result.result == favorable // 2
+
+
+def test_groq_retrieval_admits_the_urn_derivation() -> None:
+    settings = load_settings(ROOT / "config/default.toml", profile="groq", environ={})
+    provider = MockProvider(responses=(urn_plan(),))
+    answer = solve(URN, SETTINGS, provider, context=retrieve(URN, settings.rag))
+    assert answer.status == "solved"
+    assert len(answer.candidate_tools) <= settings.rag.max_candidate_tools
+    exercise = exercise_from_answer(answer)
+    assert exercise is not None
+    assert [part.result for part in exercise.parts] == [
+        Quantity("probability", Rational(1, 4)),
+        Quantity("probability", Rational(5, 16)),
+    ]
+    registry = TOOL_REGISTRY.excluding(("count_product",))
+    excluded = solve(
+        URN,
+        SETTINGS,
+        provider,
+        context=retrieve(URN, settings.rag, registry=registry),
+        registry=registry,
+    )
+    assert "count_product" not in excluded.candidate_tools
+    assert excluded.status != "solved"
+
+
+def test_numbered_followup_can_inherit_its_shared_model() -> None:
+    history = (Turn("On lance une pièce équilibrée trois fois."),)
+    followup = (
+        "Pour le même tirage :\n"
+        "1. Calculez la probabilité de deux piles.\n"
+        "2. Calculez la probabilité de trois piles."
+    )
+    assert followup_history(followup, history) == history
+    assert followup_history(URN, history) == ()

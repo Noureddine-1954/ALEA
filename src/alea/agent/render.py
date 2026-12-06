@@ -107,8 +107,13 @@ def render(
         if answer.outcomes or answer.answer_ref:
             data["presentation"] = explanation(answer, language, latex=True)
         return json.dumps(data, ensure_ascii=False, default=_fraction, allow_nan=False)
-    if answer.outcomes:
-        return explanation(answer, language)
+    if not trace or answer.outcomes:
+        narrative = explanation(answer, language)
+        if not trace:
+            label_line = f"{label}\n" if answer.provider == "mock" else ""
+            return label_line + narrative
+    else:
+        narrative = ""
     status = {
         "solved": ("Résolu", "Solved"),
         "unsupported": ("Hors périmètre", "Unsupported"),
@@ -120,6 +125,7 @@ def render(
     }[answer.status][0 if french else 1]
     assumption = "Hypothèse" if french else "Assumption"
     lines = [
+        narrative,
         label,
         answer.question,
         status,
@@ -178,7 +184,9 @@ def render(
         )
     if answer.message:
         lines.append(answer.message)
-    output = "\n".join(lines)
+    if answer.diagnostic:
+        lines.append(json.dumps(answer.diagnostic, ensure_ascii=False))
+    output = "\n".join(lines).lstrip("\n")
     return "".join(
         c if c in "\n\t" or c.isprintable() else f"\\u{ord(c):04x}" for c in output
     )

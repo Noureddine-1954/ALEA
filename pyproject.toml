@@ -1,9 +1,13 @@
 [project]
 name = "alea"
 version = "0.1.0"
-description = "Course-grounded probability assistant for ENSA Khouribga"
+description = "Probability assistant with checked calculations and reproducible evaluation"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Noureddine-1954/ALEA"
 
 [project.scripts]
 alea = "alea.cli:main"

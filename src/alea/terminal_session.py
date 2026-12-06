@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
 from alea.agent import solve
-from alea.agent.explain import answer_summary, explanation
+from alea.agent.explain import answer_summary
 from alea.agent.provider import DEMO_QUESTIONS
 from alea.agent.render import render
 from alea.conversation import Turn, followup_history
@@ -317,8 +317,6 @@ def run_terminal(
                         language=settings.app.language,
                         trace=trace,
                     )
-                    if trace and not answer.outcomes
-                    else explanation(answer, settings.app.language)
                 )
             )
             if reasoning:

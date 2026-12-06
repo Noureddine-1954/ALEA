@@ -1,6 +1,7 @@
 # ALEA completion plan
 
-Status applies to this checkout. [PROGRESS.md](PROGRESS.md) records execution
+The [public release gate](FINAL_STATUS.md#public-release-gate) is the
+authoritative checklist. This document records development milestones. [PROGRESS.md](PROGRESS.md) records execution
 and [FINAL_STATUS.md](FINAL_STATUS.md) records acceptance evidence. The
 [benchmark protocol](benchmark.md) owns commands and experiment design.
 
@@ -52,3 +53,25 @@ until genuine, independently reviewed evidence exists.
 The runtime CLI, localhost app and evaluator share the mathematical engine.
 Reuse the observation and evaluation code. A second solver, second benchmark
 framework and automatic deployment would duplicate working components.
+
+## Public release milestones
+
+| Milestone | Acceptance evidence required |
+| --- | --- |
+| R1 · Installation | A clean Linux checkout can run setup, select a provider explicitly and launch the configured web or terminal app. Locked dependencies include plotting. Verify environment overrides, key permissions, removal, authentication diagnostics and an audit-only benchmark command. Remove the legacy credential from the current Git index without rewriting history. |
+| R2 · Documentation | Verify English and French quick starts, configuration, commands, examples and links in an isolated checkout. Record platform, dependency resolution and recovery. Cite only measured results and verified attribution. |
+| R3 · Visual refinement | Inspect the existing interface at desktop and mobile sizes in a browser, in light and dark themes. Preserve branding, check keyboard access, equations, graphs, conversation navigation and errors, then capture actual views. |
+| R4 · Software verification | Launch allowlisted real test groups and lint from the local app. Verify collection, structured results, timing, failures, subtests, cancellation and concurrency. Distinguish software tests from scientific review. |
+| R5 · Scientific laboratory | Reuse the checkpointed runner and A–E semantics for bounded presets and authorized model runs. Preview scope, request and token ceilings, support cancellation and resume, and render actual artifact-backed metrics with review status and export. |
+| R6 · Probability analysis | Integrate reviewed Bernoulli statistics, family uncertainty, paired effects, calibration, Beta–Bernoulli and expected loss. Keep teaching examples and empirical observations distinct and keep automatic abstention inactive. |
+| R7 · External evidence | Validate authorized live access and quota, complete operational and independently reviewed paired campaigns, freeze settings and evaluate held-out data without tuning. Report observed correctness against the 95% overall target. Manual success reports are exploratory. |
+| R8 · Defense and release | Rehearse the bilingual application and French defense with software tests, representative mathematics and defensible experiment evidence. Record blockers, verify Git hygiene and prepare a release checklist before any publication. |
+
+## Zero-configuration remote inference
+
+| Gate | Status |
+| --- | --- |
+| Local launcher | `make run` prepares the environment, opens the web workspace and selects the public gateway on a new installation. The direct-provider and explicit mock paths remain available. |
+| Gateway package | Worker implementation and local tests exercise request validation, credential isolation, quotas, shutdown, upstream error handling and both transports. |
+| Live release | Deploy to an authorized account with a fresh upstream secret and verified cost constraints, then record the actual public URL in the gateway profile. |
+| Acceptance | From a public clone with no local inference credentials, run `make run` and independently verify unfamiliar real-model answers. The synthetic loopback test establishes transport compatibility only. |

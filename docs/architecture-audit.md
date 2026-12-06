@@ -1,5 +1,8 @@
 # ALEA technical and architectural audit
 
+Historical audit. See [current architecture](architecture.md) for the public
+entry points, gateway and evaluation laboratory.
+
 ## Executive finding and scope
 
 ALEA is an ENSA Khouribga academic probability application. This audit uses
@@ -43,7 +46,7 @@ report, and configuration.
 │   └── exercises-dev.jsonl, retrieval-dev.jsonl
 ├── docs/
 │   ├── architecture-audit.md, benchmark.md, branding.md, course-coverage.md
-│   ├── decisions.md, kaggle.md, knowledge.md, progress.md
+│   ├── decisions.md, kaggle.md, knowledge.md, phase-history.md
 │   └── soutenance/README.md
 ├── knowledge/
 │   ├── course/.gitkeep, exercises/.gitkeep, sources/.gitkeep

@@ -12,6 +12,7 @@ import statistics
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from importlib.resources import files
@@ -99,6 +100,7 @@ class Prediction:
     reference_behavior: str | None = None
     solution: object = None
     exercise: object = None
+    presentation: str | None = None
     provider_diagnostic: dict[str, object] | None = None
     answer_verification: str | None = None
     clarification_correct: bool | None = None
@@ -113,6 +115,8 @@ class Prediction:
     seconds: float = 0.0
     inference_seconds: float = 0.0
     transport_attempts: int = 0
+    provider_calls_ok: int = 0
+    provider_calls_failed: int = 0
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     served_models: tuple[str, ...] = ()
@@ -211,6 +215,7 @@ def _planned(
     prediction.result = packet["result"]
     prediction.solution = packet["solution"]
     prediction.exercise = packet.get("exercise")
+    prediction.presentation = packet.get("presentation") or answer.message
     prediction.provider_diagnostic = answer.diagnostic
     prediction.answer_verification = packet["solution"]["verification"]
     prediction.attempts = answer.attempts
@@ -291,6 +296,10 @@ def _infer(
             "provider",
         )
     prediction.transport_attempts = sum(call.transport_attempts for call in calls)
+    prediction.provider_calls_ok = sum(
+        call.operational_failure is None for call in calls
+    )
+    prediction.provider_calls_failed = len(calls) - prediction.provider_calls_ok
     prediction.prompt_tokens = _tokens([call.prompt_tokens for call in calls])
     prediction.completion_tokens = _tokens([call.completion_tokens for call in calls])
     prediction.served_models = tuple(
@@ -675,6 +684,12 @@ def run(
     pilot: bool = False,
     operational: bool = False,
     primary: bool = False,
+    question_ids: tuple[str, ...] = (),
+    case_file: Path | None = None,
+    trial_started: Callable[[str, str, Mode, int, int], None] | None = None,
+    trial_finished: Callable[[Prediction], None] | None = None,
+    trial_interrupted: Callable[[Prediction], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> None:
     if sum((pilot, operational, primary)) > 1:
         raise ValueError("Choose one reference selection")
@@ -690,7 +705,14 @@ def run(
         raise ValueError("Select a real provider for a measured benchmark")
     reference = None
     selected: list[Case] | list[Question]
-    if dataset == "reference-v1":
+    selection: dict[str, object] | None
+    if case_file is not None:
+        if dataset != "legacy" or split != "dev" or pilot or operational or primary:
+            raise ValueError("A generated case file requires legacy development mode")
+        fingerprint, selected = load_cases(case_file)
+        knowledge = _audit_context(settings, selected, [])
+        selection = {"method": "generated-case-file"}
+    elif dataset == "reference-v1":
         knowledge, reference = audit_reference(settings, split)
         fingerprint = reference.fingerprint
         selected, selection = _reference_selection(
@@ -701,6 +723,20 @@ def run(
         selection = None
     else:
         raise ValueError("Unknown evaluation dataset")
+    if question_ids:
+        if reference is None or split != "dev" or pilot or operational or primary:
+            raise ValueError("Custom selection is for reference development only")
+        questions = {q.id: q for q in reference.questions}
+        if (
+            len(set(question_ids)) != len(question_ids)
+            or not set(question_ids) <= questions.keys()
+        ):
+            raise ValueError("Invalid selected question IDs")
+        selected = [questions[identifier] for identifier in question_ids]
+        selection = {
+            "method": "explicit-development-v1",
+            "question_ids": list(question_ids),
+        }
     metadata = manifest(settings, split, fingerprint, knowledge, modes)
     metadata["dataset"] = reference.provenance if reference else {"name": "legacy"}
     if selection is not None:
@@ -760,8 +796,15 @@ def run(
             )
         with checkpoint_path.open("r+b") as checkpoint_file:
             checkpoint_file.truncate(len(checkpoint_bytes))
+    if trial_finished is not None:
+        for previous_row in rows:
+            trial_finished(previous_row)
     with checkpoint_path.open("a", encoding="utf-8") as checkpoint:
         for case, mode, repetition in islice(jobs, len(rows), None):
+            if should_stop is not None and should_stop():
+                return
+            if trial_started is not None:
+                trial_started(case.id, case.question, mode, len(rows), len(jobs))
             if isinstance(case, Case):
                 row = predict(case, mode, repetition, settings, providers[mode])
             else:
@@ -807,12 +850,16 @@ def run(
                     "a", encoding="utf-8"
                 ) as log:
                     log.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
+                if trial_interrupted is not None:
+                    trial_interrupted(row)
                 raise ValueError(
                     f"Campaign paused at {row.id} ({row.mode}). {row.message}"
                 )
             rows.append(row)
             checkpoint.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
             checkpoint.flush()
+            if trial_finished is not None:
+                trial_finished(row)
     usage = resource.getrusage(resource.RUSAGE_SELF)
     metadata["client_resource_usage"] = {
         "max_rss": usage.ru_maxrss,

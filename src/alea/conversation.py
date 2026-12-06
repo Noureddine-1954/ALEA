@@ -51,14 +51,13 @@ def read_history(value: object) -> tuple[Turn, ...]:
 
 def followup_history(question: str, turns: Iterable[Turn]) -> tuple[Turn, ...]:
     """Only forward history when the new question refers to the conversation."""
-    if len(re.findall(r"(?m)^\s*[1-9]\d*[.)]\s+", question)) >= 2:
-        return ()
     followup = re.search(
         r"^(?:et|and|what about|pourquoi\s+(?:ce|cette|\d)|why\s+(?:is|does|\d))\b|"
         r"\b(?:même (?:cas|tirage|exercice)|previous (?:answer|exercise)|"
-        r"same (?:case|draw|exercise)|cet exemple|ce résultat|"
+        r"same (?:case|draw|exercise|sample)|cet exemple|ce résultat|"
         r"(?:première|deuxième|second) question|"
-        r"sa variance|son espérance|its (?:variance|mean))\b",
+        r"sa variance|son espérance|its (?:variance|mean)|"
+        r"d[’']en obtenir|la réponse précédente|le résultat précédent)\b",
         question.strip(),
         re.IGNORECASE,
     )

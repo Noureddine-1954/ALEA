@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 
 from alea.settings import Backend, Settings
 
+PREFERENCES = Path(".alea/profile.toml")
+
 
 class ConfigError(ValueError):
     """The configuration could not be read or validated."""
@@ -92,6 +94,7 @@ def load_settings(
     config_path: Path | None = None,
     *,
     profile: str | None = None,
+    default_profile: str | None = None,
     environ: Mapping[str, str] | None = None,
     overrides: Mapping[str, str] | None = None,
 ) -> Settings:
@@ -107,6 +110,17 @@ def load_settings(
 
     defaults = Settings()
     file_profile = document.pop("profile", defaults.profile)
+    if explicit_path is None and default_profile is not None:
+        file_profile = default_profile
+    local_path = PREFERENCES
+    local = (
+        _read(local_path, optional=True)
+        if environ is None and path == Path("config/default.toml").absolute()
+        else None
+    )
+    local_profile = local.pop("profile", None) if local is not None else None
+    if local_profile is not None:
+        file_profile = local_profile
     selected = profile if profile is not None else env.get("ALEA_PROFILE", file_profile)
     if not isinstance(selected, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*", selected):
         raise ConfigError(
@@ -126,6 +140,9 @@ def load_settings(
         )
     else:
         values.update(_flatten(profile_doc, profile_path))
+
+    if local is not None and selected == local_profile:
+        values.update(_flatten(local, local_path))
 
     text_values = {
         name.removeprefix("ALEA_").lower().replace("__", ".", 1): value

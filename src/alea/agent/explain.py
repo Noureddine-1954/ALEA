@@ -26,7 +26,9 @@ def _value(row: Calculation, latex: bool) -> str:
     return _number(value, latex)
 
 
-def _operation(row: Calculation, french: bool, latex: bool) -> str:
+def _operation(
+    row: Calculation, french: bool, latex: bool, *, terminal_step: bool
+) -> str:
     """Explain a checked operation without using its implementation name as prose."""
     args = row.arguments or {}
 
@@ -50,19 +52,23 @@ def _operation(row: Calculation, french: bool, latex: bool) -> str:
             else "Under equiprobability, divide the number of favorable outcomes "
             "by the total number of outcomes."
         )
-        formula = "P(A)=" + ratio(n("favorable"), n("total"))
+        formula = ("P(A)=" if terminal_step else "") + ratio(n("favorable"), n("total"))
         if args["favorable"] == args["total"]:
-            text += (
-                " Toutes les issues sont favorables."
+            text = (
+                "Toutes les issues sont favorables. L’événement est certain."
                 if french
-                else " Every outcome is favorable."
+                else "Every outcome is favorable, so the event is certain."
             )
+            space = r"\Omega" if latex else "Ω"
+            formula = ("P(A)=" if terminal_step else "") + f"P({space})"
         elif args["favorable"] == 0:
-            text += (
-                " Aucune issue n’est favorable."
+            text = (
+                "Il n’y a aucune issue favorable. L’événement est impossible."
                 if french
-                else " No outcome is favorable."
+                else "There are no favorable outcomes, so the event is impossible."
             )
+            empty = r"\varnothing" if latex else "∅"
+            formula = ("P(A)=" if terminal_step else "") + f"P({empty})"
     elif row.tool == "combination" and {"n", "k"} <= args.keys():
         text = (
             "L’ordre ne compte pas. On utilise une combinaison."
@@ -187,6 +193,72 @@ def _operation(row: Calculation, french: bool, latex: bool) -> str:
             )
             index = int(str(args["index"]))
             formula = f"P(H_{{{index + 1}}}|E)=" + ratio(first[index], weighted)
+    elif row.tool == "arrangement" and {"n", "k"} <= args.keys():
+        text = (
+            "L’ordre compte et chaque objet ne peut être choisi qu’une fois."
+            if french
+            else "Order matters and each object can be chosen only once."
+        )
+        n_objects, k = n("n"), n("k")
+        formula = f"A({n_objects},{k})=" + ratio(f"{n_objects}!", f"({n_objects}-{k})!")
+    elif row.tool == "binomial_pmf" and {"n", "k", "p"} <= args.keys():
+        text = (
+            "Soit X le nombre de succès. Les essais sont indépendants et ont "
+            "la même probabilité de succès, donc X suit une loi binomiale."
+            if french
+            else "Let X count successes. The trials are independent with a "
+            "common success probability, so X has a binomial distribution."
+        )
+        trials, k, p = n("n"), n("k"), n("p")
+        formula = f"P(X={k})"
+        if 0 <= int(k) <= int(trials):
+            formula += (
+                "="
+                + choose(trials, k)
+                + (f"{times}({p})^{{{k}}}{times}(1-{p})^{{{trials}-{k}}}")
+            )
+    elif (
+        row.tool == "hypergeometric_pmf"
+        and {"population", "successes", "draws", "k"} <= args.keys()
+    ):
+        text = (
+            "Soit X le nombre d’objets du type recherché. Dans un tirage uniforme "
+            "sans remise, on compte les choix de chaque type puis tous les tirages."
+            if french
+            else "Let X count objects of the target type. Under uniform sampling "
+            "without replacement, count the selections of each type and all draws."
+        )
+        population, successes, draws, observed = (
+            int(n(key)) for key in ("population", "successes", "draws", "k")
+        )
+        formula = f"P(X={observed})"
+        if (
+            max(0, draws - (population - successes))
+            <= observed
+            <= min(draws, successes)
+        ):
+            favorable = (
+                choose(str(successes), str(observed))
+                + times
+                + choose(str(population - successes), str(draws - observed))
+            )
+            formula += "=" + ratio(favorable, choose(str(population), str(draws)))
+    elif (
+        row.tool == "exponential_interval" and {"lower", "upper", "rate"} <= args.keys()
+    ):
+        text = (
+            "Sur le support positif, la probabilité d’intervalle est la "
+            "différence des probabilités de dépasser ses deux bornes."
+            if french
+            else "On the nonnegative support, subtract the survival "
+            "probabilities at the two interval endpoints."
+        )
+        start = f"({n('lower')})" if Fraction(str(args["lower"])) >= 0 else "0"
+        end = f"({n('upper')})" if Fraction(str(args["upper"])) >= 0 else "0"
+        formula = (
+            f"P({n('lower')}<X<{n('upper')})="
+            f"e^{{-{n('rate')}{times}{start}}}-e^{{-{n('rate')}{times}{end}}}"
+        )
     elif (
         row.tool == "normal_interval"
         and {"lower", "upper", "mean", "sigma"} <= args.keys()
@@ -214,10 +286,6 @@ def _operation(row: Calculation, french: bool, latex: bool) -> str:
             "bayes": (
                 "On normalise les poids a priori multipliés par les vraisemblances.",
                 "Normalize each prior weight multiplied by its likelihood.",
-            ),
-            "hypergeometric_pmf": (
-                "Le tirage est sans remise. On utilise la loi hypergéométrique.",
-                "For sampling without replacement, use the hypergeometric law.",
             ),
             "normal_interval": (
                 "La probabilité d’intervalle est une différence de répartition.",
@@ -254,7 +322,9 @@ def explanation(answer: Answer, language: Language, *, latex: bool = False) -> s
         if row.verified and row.attempt == answer.attempts
     }
     if not answer.outcomes and answer.answer_ref not in verified:
-        return answer.message
+        return answer.message or (
+            "Aucun résultat validé." if french else "No verified result."
+        )
     lines = []
     if answer.assumptions:
         title = "Hypothèses" if french else "Assumptions"
@@ -290,7 +360,7 @@ def explanation(answer: Answer, language: Language, *, latex: bool = False) -> s
                 pending.extend(verified[name].references.values())
         for name, row in verified.items():
             if name in required and name not in explained:
-                lines.append(_operation(row, french, latex))
+                lines.append(_operation(row, french, latex, terminal_step=name == ref))
                 explained.add(name)
         row = verified[ref]
         value = row.result
@@ -307,6 +377,8 @@ def explanation(answer: Answer, language: Language, *, latex: bool = False) -> s
         else:
             lead = "le résultat exact est" if french else "the exact result is"
         conclusion = f"**{title}** — {lead} {_math(_value(row, latex), latex)}"
+        if ref == answer.answer_ref and answer.unit:
+            conclusion += f" {answer.unit}"
         if isinstance(value, Fraction) and value.denominator != 1 and not approximate:
             with localcontext(Context(prec=6)):
                 decimal = Decimal(value.numerator) / Decimal(value.denominator)
@@ -323,7 +395,8 @@ def answer_summary(answer: Answer) -> str:
     if not answer.outcomes:
         return str(answer.result) if answer.result is not None else answer.message
     results = {
-        row.step: _value(row, False) for row in answer.trace
+        row.step: _value(row, False)
+        for row in answer.trace
         if row.verified and row.attempt == answer.attempts
     }
     return " · ".join(

@@ -3,7 +3,7 @@
 const el = (id) => document.getElementById(id);
 const translations = {
   new: ["Nouvelle conversation","New conversation"], conversations:["Conversations","Conversations"],
-  experiments:["Expériences","Experiments"], reliability:["Fiabilité","Reliability"], library:["Cours et outils","Course and tools"],
+  tests:["Tests automatisés","Automated tests"], experiments:["Expériences","Experiments"], reliability:["Fiabilité","Reliability"], library:["Cours et outils","Course and tools"],
   recent:["Historique","History"], settings:["Paramètres","Settings"], welcome:["Explorons les probabilités.","Explore probability."],
   intro:["Posez un problème, suivez le calcul, vérifiez le résultat.","Ask a question, follow the calculation, and check the result."],
   note:["Vérifiez les hypothèses qui guident le calcul.","Check the assumptions behind the calculation."],
@@ -22,7 +22,7 @@ const translations = {
   questionPlaceholder:["Écrivez une question de probabilités…","Ask a probability question…"], atelier:["Atelier de probabilités","Probability workshop"],
   sidebar:["Afficher ou masquer le menu","Toggle sidebar"], theme:["Changer le thème","Toggle theme"], send:["Envoyer","Send"], stop:["Arrêter","Stop"],
   mock:["Démo scénarisée","Scripted demo"], countDemo:["Dénombrer des combinaisons","Count combinations"],
-  probDemo:["Calculer un gain au dé","Calculate dice winnings"], normalDemo:["Explorer la loi normale","Explore the normal distribution"],
+  probDemo:["Calculer un gain au dé","Calculate dice winnings"], multiDemo:["Résoudre deux sous-questions","Solve two subquestions"], normalDemo:["Explorer la loi normale","Explore the normal distribution"],
   followup:["Et la variance du gain ?","And the variance of the gain?"],
   edit:["Modifier","Edit"], copy:["Copier","Copy"], copied:["Copié","Copied"], copyError:["Copie indisponible","Clipboard unavailable"],
   retry:["Régénérer","Regenerate"], download:["Exporter JSON","Download JSON"], connection:["Connexion au solveur…","Connecting to the solver…"],
@@ -56,6 +56,10 @@ const translations = {
   statusPartial:["Solution partielle","Partial solution"], diagnostic:["Diagnostic du fournisseur","Provider diagnostic"],
   no_proposed_answer:["Aucune réponse proposée à évaluer.","There is no proposed answer to assess."],
   observe:["Recommandation observée. La réponse du solveur est conservée.","Recommendation recorded. The solver keeps its answer."],
+  evidenceGroup:["Groupe d’indices","Evidence group"],
+  checkedAfterRepair:["Calcul vérifié après correction","Calculation checked after repair"],
+  checkedFirstPlan:["Calcul vérifié au premier plan","Calculation checked on first plan"],
+  parameterVariance:["Variance du paramètre","Parameter variance"],
   counts:["Succès / échecs","Successes / failures"], prior:["A priori","Prior"], posterior:["A posteriori","Posterior"],
   mean:["Moyenne a posteriori","Posterior mean"], costs:["Pertes correcte / incorrecte / abstention","Correct / incorrect / abstention losses"],
   expected:["Pertes attendues réponse / abstention","Expected answer / abstention losses"], recommendation:["Recommandation","Recommendation"],
@@ -147,6 +151,8 @@ function setView(view) {
   state.view = view;
   if (mq.matches) sidebar(false);
   render();
+  if (view !== "chat") el(`${view}-view`)?.querySelector("h1")?.focus({preventScroll:true});
+  else if (mq.matches) el("toggle-sidebar").focus();
   if (view === "experiments" && !retrievalRows) {
     fetch("/retrieval.json").then((res) => res.json()).then((data) => {retrievalRows=data; showExperiments();})
       .catch(() => {el("retrieval-caption").textContent=t("unavailable");});
@@ -317,7 +323,7 @@ function renderThread(scroll) {
   el("stop").hidden=!pending;
   el("suggestions").replaceChildren();
   if (!turns.length && session?.profiles[state.prefs.profile]?.backend === "mock") {
-    for (const [demo,name] of [["win","probDemo"],["combinations","countDemo"],["normal","normalDemo"]]) {
+    for (const [demo,name] of [["win","probDemo"],["combinations","countDemo"],["normal","normalDemo"],["moments","multiDemo"]]) {
       if (!session.demos[demo]) continue;
       const choice = node("button","suggestion",t(name));
       choice.append(svg("east-icon"));
@@ -347,15 +353,22 @@ function observation(record) {
   }
   const {estimate,decision} = record;
   group.append(definitions([
+    ["evidenceGroup",record.evidence?.verification === "calculation_checked"
+      ? (record.evidence.repaired ? t("checkedAfterRepair") : t("checkedFirstPlan"))
+      : t("unchecked")],
     ["counts",`${estimate.successes} / ${estimate.observations-estimate.successes}`],
     ["prior",beta(estimate.prior.alpha,estimate.prior.beta)],["posterior",beta(estimate.posterior.alpha,estimate.posterior.beta)],
-    ["mean",plain(estimate.posterior_mean)],["expected",`${plain(decision.answer_loss)} / ${plain(decision.abstain_loss)}`],
+    ["mean",plain(estimate.posterior_mean)],["parameterVariance",plain(estimate.parameter_variance)],["expected",`${plain(decision.answer_loss)} / ${plain(decision.abstain_loss)}`],
     ["recommendation",t(decision.recommended)],
   ]),node("p","",t("observe")));
   return group;
 }
 function showReliability() {
   el("observed-evidence").replaceChildren(observation(active()?.turns.filter((turn) => turn.answer).at(-1)?.answer.reasoning));
+  if (typeof mountReliabilityLaboratory === "function") {
+    mountReliabilityLaboratory();
+    return;
+  }
   const demo = session?.illustration;
   if (demo) el("illustration").replaceChildren(definitions([
     ["counts",`${demo.successes} / ${demo.failures}`],["prior",beta(...demo.prior)],["posterior",beta(...demo.posterior)],
@@ -367,6 +380,7 @@ function showExperiments() {
   const percent = new Intl.NumberFormat(state.prefs.language,{style:"percent",maximumFractionDigits:2});
   const rate = (value) => typeof value === "number" ? percent.format(value) : "—";
   if (retrievalRows) {
+    if (typeof retrievalLaboratory === "function") retrievalLaboratory(retrievalRows);
     el("retrieval-caption").textContent=t("measured");
     el("retrieval-table").replaceChildren(mathTable(["method","sample","limits","concept","toolRecall"].map(t),retrievalRows.flatMap((run) =>
       [["BM25",run.arms.bm25],["Balanced BM25",run.arms.balanced_bm25]].map(([name,record]) =>
@@ -408,10 +422,14 @@ function render(scroll=false) {
   document.querySelectorAll("[data-view]").forEach((button) => {
     if (button.dataset.view === state.view) button.setAttribute("aria-current","page"); else button.removeAttribute("aria-current");
   });
-  for (const view of ["chat","experiments","reliability","library"]) el(`${view}-view`).hidden=view!==state.view;
+  for (const view of ["chat","experiments","tests","reliability","library"]) el(`${view}-view`).hidden=view!==state.view;
   showHistory();
   if (state.view === "chat") renderThread(scroll);
-  if (state.view === "experiments") showExperiments();
+  if (state.view === "experiments") {
+    showExperiments();
+    if (typeof reviewedLaboratory === "function") reviewedLaboratory(session?.reviewed);
+  }
+  if (typeof mountLaboratory === "function") mountLaboratory();
   if (state.view === "reliability") showReliability();
   if (state.view === "library") showLibrary();
 }

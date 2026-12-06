@@ -69,6 +69,18 @@ preuves, les graphiques et les comportements de clarification reposent
 sur des rubriques de revue. Les références de cours restent provisoires.
 [Jeu de référence](../../data/evaluation/reference-v1/README.md)
 
+Le générateur de développement Moulinette complète ce jeu sans le modifier.
+Sa matrice couvre 91 familles mathématiques (75 tâches scalaires du registre
+et 16 compositions multi-étapes), 58 concepts et les quatre chapitres : 13
+familles de dénombrement, 24 de probabilités, 24 de lois discrètes et moments,
+et 30 de lois continues. Chaque référence générée est recalculée par un oracle
+indépendant du registre et du moteur ALEA. Cinq tailles reproductibles sont
+disponibles : 8, 100, 500, 1 000 et 5 000 questions, équilibrées entre
+chapitres. Ces variantes et compositions servent au développement ; elles ne
+constituent ni un jeu de test indépendant ni une mesure d’exactitude du
+modèle. La matrice, les distributions par difficulté et les commandes figurent
+dans [le dossier Moulinette](../moulinette.md).
+
 ## Mesures de recherche documentaire
 
 Les deux expériences ont traité les mêmes 122 problèmes primaires de
@@ -153,3 +165,22 @@ niveau des familles. Rapporter séparément les échecs opérationnels, les
 abstentions et les erreurs mathématiques. Les observations diagnostiques
 du fournisseur sont distinctes d’un essai apparié.
 [État de vérification](../FINAL_STATUS.md)
+
+## Laboratoires de soutenance
+
+La vue locale **Tests automatisés** compte les résultats à partir des
+événements de pytest. La vue **Expériences** utilise le même ordonnanceur
+apparié que le protocole en ligne de commande et sauvegarde chaque essai
+terminé avant de mettre à jour l’interface. La sélection courte compare
+A et E sur cinq exercices de développement. Les résultats numériques
+automatiques et les résultats revus sont affichés avec des périmètres
+distincts. Les intervalles de comparaison rééchantillonnent les familles
+lorsque l’effectif le permet. La vue **Fiabilité** permet de modifier
+l’exemple pédagogique, de comparer les densités bêta et de voir le seuil
+où répondre et s’abstenir ont la même perte.
+
+La somme hypergéométrique pour cinq tirages parmi huit boules rouges et six
+bleues donne P(X ≥ 3) = (840 + 420 + 56)/2002 = 94/143. Les exercices utilisés
+en développement et les retours manuels ne constituent pas des observations
+indépendantes du jeu de test. Le dernier contrôle d’accès Groq s’est arrêté
+localement faute de clé autorisée disponible.

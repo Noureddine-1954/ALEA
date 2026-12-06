@@ -27,3 +27,21 @@ kaggle.json
 !/knowledge/sources/.gitkeep
 
 .groq_key
+
+/.alea/
+/.grok_api_key
+
+/gateway/.dev.vars
+/gateway/.dev.vars.*
+/gateway/.wrangler/
+/gateway/node_modules/
+
+# Local editor settings, working directories and ad hoc credentials
+/.vscode/
+/.idea/
+/.agents/
+/.codex/
+*.swp
+*.log
+*.pem
+*.key

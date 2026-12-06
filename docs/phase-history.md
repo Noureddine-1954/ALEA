@@ -1,4 +1,9 @@
-# M2 course knowledge and retrieval
+# Early phase history
+
+Historical record. Use [PROGRESS.md](PROGRESS.md) for current status and
+[the release gate](FINAL_STATUS.md#public-release-gate) for acceptance.
+
+## M2 course knowledge and retrieval
 
 M0 configuration and the M1 math library remain the foundation. M2 adds the
 offline retrieval API, CLI diagnostics, generated coverage map and a development

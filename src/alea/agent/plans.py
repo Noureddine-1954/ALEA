@@ -393,12 +393,12 @@ def parse(
 
 def numbered_questions(question: str) -> tuple[str, ...]:
     """Recognize explicit numbered question lines, without splitting their setup."""
-    lines = re.findall(r"(?m)^\s*([1-9]\d*)[.)]\s+([^\n]+\?)\s*$", question)
+    lines = re.findall(r"(?m)^[ \t]*([1-9]\d*)[.)][ \t]+([^\r\n]+)", question)
     if len(lines) < 2 or [index for index, _ in lines] != [
         str(n) for n in range(1, len(lines) + 1)
     ]:
         return ()
-    return tuple(text for _, text in lines)
+    return tuple(text.strip() for _, text in lines)
 
 
 def _outcomes(

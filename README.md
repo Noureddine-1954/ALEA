@@ -1,519 +1,238 @@
+<p align="center"><img src="assets/logo.svg" width="260" alt="ALEA"></p>
+
 # ALEA
 
-Agent Logique d’Évaluation de l’Aléatoire, an academic probability project at ENSA Khouribga.
-M1 provides an offline Python library for finite counting, probabilities and
-discrete moments. M2 retrieves course concepts and candidate tools offline.
-M3 validates and executes structured plans. The planner can use an offline
-mock, local llama.cpp or an authorized remote endpoint. Phase B provides
-60 mathematical tools alongside 61 provisional notes. Tool availability and
-knowledge retrieval are independent run resources.
+[Lire en français](README.fr.md)
 
-## Phase C status
+**Agent Logique d’Évaluation de l’Aléatoire** is an academic probability project
+at ENSA Khouribga. It turns French or English exercises into structured plans,
+runs authorized mathematical operations and presents the checked derivation.
+Its scientific laboratory applies probability to measuring how reliably the
+complete system answers exercises.
 
-Use the provider diagnostic before a live demo. It queries the configured
-model listing and runs a short dice plan through validation and execution.
-The response reports the configured format, whether the fixture matched,
-request duration and token usage if the server supplies it.
+## Quick start
 
-```sh
-uv run --locked --offline alea diagnose --profile mock --format json
-uv run --locked --offline alea diagnose --profile local --format json
-uv run --locked --offline alea interactive --profile local --trace
-NO_COLOR=1 make run ARGS="--profile local"
-```
-
-The remote diagnostic uses the same explicit network and billing settings
-as `solve`. The mock diagnostic checks the offline pipeline. No live model
-endpoint or authorized original course document was available in this checkout.
-The Phase C implementation has offline verification, with live inference,
-course reconciliation, the measured benchmark and a Kaggle smoke job still
-pending.
-
-- Configure and freeze the development and held-out runs using the
-  [benchmark protocol](docs/benchmark.md).
-- Ingest authorized originals using the
-  [course ingestion guide](docs/knowledge.md).
-- Stage a finite authenticated remote experiment with the
-  [Kaggle batch guide](docs/kaggle.md).
-- Rehearse the presentation and offline demo with the
-  [soutenance guide](docs/soutenance/README.md).
-
-## Launch ALEA
-
-After `make install`, use a configured profile from the repository root.
+Required on Linux: Git, GNU Make, Python **3.11 or later**, `uv` and a browser.
+Install prerequisites with your distribution’s package manager or follow the
+[official uv installation guide](https://docs.astral.sh/uv/getting-started/installation/).
+Use a writable checkout with enough space for the locked environment and cache.
 
 ```sh
-make run ARGS="--profile local"
-alea interactive --profile remote --set app.language en
-alea solve --profile local --trace 'Combien de combinaisons de 3 objets parmi 8 ?'
-printf '%s\n' 'How many ordered arrangements of 3 from 8 without replacement?' |
-  alea solve --profile local --set app.language en --format json
-```
-
-In a terminal, `alea` opens the prompt. With piped input, it reads one question
-to EOF. Explicit `interactive` handles one question per line and produces JSON
-Lines when configured for JSON. Use `/quit`, Ctrl-D, or Ctrl-C to exit. Each
-question is independent. If ALEA asks for a missing detail, resubmit the
-exercise with that detail. Prompts and the banner go to stderr. Interactive
-output is compact by default. Use `--trace` to show steps or `--no-trace` to hide
-them. Citations and assumptions are included in compact answers.
-
-### Local llama.cpp
-
-Start a compatible `llama-server` with an already available GGUF. The local
-profile uses Qwen3-0.6B as an experimental alias. Other models work by selecting
-their served alias and capabilities. Example server command for a CPU run:
-
-```sh
-llama-server --model /path/to/model.gguf --alias Qwen3-0.6B \
-  --host 127.0.0.1 --port 8080 --ctx-size 4096 --threads 4 --gpu-layers 0
-alea interactive --profile local
-```
-
-Set the artifact path, context size, threads and GPU layers on the server.
-The selected GGUF determines quantization. Corresponding ALEA settings can
-record the deployment values. ALEA connects to the running server and leaves
-process and model management to the operator. CPU inference needs sufficient
-RAM for the model and context. GPU offloading requires a matching llama.cpp
-build and sufficient VRAM. Mock and remote modes require only Python on the
-client. [llama.cpp server reference](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
-· [Qwen3-0.6B GGUF model card](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
-
-### Authorized remote inference
-
-For a school GPU server given approved SSH access, bind the inference service
-to loopback on the server and forward its port to the client:
-
-```sh
-ssh -N -L 8080:127.0.0.1:8080 user@approved-gpu-host
-```
-
-Use `--profile local` through the tunnel for llama.cpp, or select
-`--profile remote` for another compatible server. A self-managed remote
-endpoint can use the following settings after authorization:
-
-```sh
-alea interactive --profile remote \
-  --set model.base_url https://inference.example.org/v1 \
-  --set model.id served-model \
-  --set model.billable false \
-  --set remote.allow_network true
-```
-
-For an approved hosted provider, use its HTTPS Chat Completions base URL and
-exact served model ID. Set the credential in the environment variable named
-by `model.api_key_env`. For example, Hugging Face documents
-`https://router.huggingface.co/v1` with a token via `HF_TOKEN` and
-provider-dependent model capabilities. Set `remote.allow_network=true` and
-enable `remote.allow_paid_requests` only with authorization for billed usage.
-The remote profile treats requests as billable by default. Remote requests
-contain the question, selected concept metadata and, on repair, bounded
-feedback from the preceding proposal. Retrieval and calculation remain local.
-[Hugging Face Chat Completions reference](https://huggingface.co/docs/inference-providers/tasks/chat-completion)
-
-### Inference settings
-
-- `model.structured_output` selects `json_schema`, `json_object`, or `text`.
-  Schema mode sends per-tool constraints based on the retrieved signatures.
-  JSON object mode asks the server for JSON. Text mode relies on prompt
-  instructions. All modes pass through the same strict local validator.
-  Change the mode explicitly if a server rejects the configured format.
-- `model.temperature` and `model.max_output_tokens` are sent in the request.
-  Set `model.send_seed=true` for endpoints that support `model.seed`.
-  The local adapter sends `model.thinking` as a llama.cpp chat-template
-  option. Whether it takes effect depends on the model template.
-- `model.request_timeout_seconds`, `model.max_prompt_bytes` and
-  `model.max_http_response_bytes` bound the transport. The server enforces its
-  token context window. Reduce retrieval limits if the chosen context is small.
-  `agent.max_retries` and `agent.max_model_calls` bound plan repair.
-  HTTP, authentication and transport failures end the request.
-- The bundled prompt can be edited at `src/alea/prompts/plan.txt` or overridden
-  with `model.prompt_path`. The file uses UTF-8.
-
-## Solve a scripted probability exercise
-
-Run these commands from the repository root in the installed environment.
-Each demo name supplies the full scripted question to the same retrieval and
-planning pipeline used by stdin. The mock recognizes the exact demonstration
-questions. The registry computes each answer locally. Other wording can
-produce an abstention.
-
-```sh
-alea solve --demo win
-alea solve --demo loss
-alea solve --demo mean
-alea solve --demo variance --format json
-alea solve --demo combinations --set app.language en
-alea solve --demo arrangements --set app.language en
-alea solve --demo normal
-alea solve --demo joint
-alea solve 'On lance un dé après avoir misé 1 $. Si le résultat est un 5 ou un 6 on double la mise sinon on la perd. Comment calculer la probabilité de gagner 1 $ ?'
-printf '%s\n' 'Quelle est la probabilité de faire 5 ou 6 avec un dé biaisé ?' | alea solve
-```
-
-Prefix commands with `uv run --locked --offline` if the environment is inactive.
-The four computed results are 1/3, 2/3, −1/3 dollar and 8/9 dollar².
-The biased-die fixture asks for the relevant face probabilities. The normal
-demo returns an approximate density and the joint-law demo abstains. The JSON
-response includes the corpus fingerprint, candidate tools, attempts, step
-formulas, resolved arguments, computed values, verification and source
-provenance. Each executed step records its tool version and the paths of any
-references. For example, `/distribution/0/1` identifies the probability in the
-first distribution row. Fractions use integer numerator and denominator fields.
-
-### Independent resource modes
-
-The same `solve` pipeline accepts no resources, knowledge only, tools only, or
-both. Tool execution is authorized by the immutable catalog selected for that
-run. A source ID is optional on a calculation step; when supplied, it must name
-a retrieved concept associated with that tool. Citations document support and
-do not authorize execution. Tool candidates are ranked independently from
-course-note retrieval, with relevant notes providing an additional ranking
-signal. An empty or absent knowledge directory is valid.
-
-```sh
-# D — full ALEA
-alea solve --profile local 'On lance un dé équilibré. Quelle est la probabilité de 5 ou 6 ?'
-
-# C — tools without RAG (scripted offline pipeline demonstration)
-alea solve --profile mock --no-rag --demo win
-
-# B — RAG without mathematical tools; theoretical answer requires citations
-alea solve --profile remote --no-tools --policy verified 'Explain equiprobability.'
-
-# A — model only; direct numeric prose is computationally unverified
-alea solve --profile remote --no-rag --no-tools --policy experimental 'Estimate this probability: ...'
-
-# Inspect actual resources for a run
-alea inspect --format json
-alea inspect --format json --no-rag --no-tools
-alea inspect --exclude-tool uniform_probability --exclude-source PROB-UNIFORM-001
-```
-
-The local or remote examples require a configured inference service; they do
-not fall back to the mock. The mock recognizes only its fixed demo questions or
-caller-supplied JSON responses in tests. It does not demonstrate natural-
-language accuracy. Experimental direct responses are marked
-`verification.calculation` as `unverified` in JSON and labeled in terminal
-output. In verified mode, direct theoretical responses need retrieved sources
-and cannot include an uncomputed numerical claim.
-
-To add an independently discoverable function, define it in one of the trusted
-fixed modules in `alea.mathematics` and use
-`alea.mathematics.tooling.authorized_tool` with a stable source ID, applicability
-conditions and a checked example. Discovery scans only the fixed trusted module
-objects; it does not import arbitrary files or third-party plugins. A new
-mathematical module would require explicitly adding that module to the trusted
-set. Remove the decorator/function to remove a dynamically declared tool;
-remove dependent callers and public exports as well when applicable. The
-existing 60-tool metadata and public `alea.tools` exports remain compatible.
-
-### Provider and plan interface
-
-Call `alea.agent.solve(question, settings, provider)`. The optional provider
-uses the configured backend. A provider receives a `Request` with the original
-question, retrieved knowledge and candidate tools, the run-scoped authorized
-catalog, answer policy, attempt number and, on correction, the previous
-response and validation feedback. It returns JSON text. For scripted tests,
-`MockProvider(responses=(invalid_json, corrected_json))` returns one response
-per attempt and repeats the final one if further corrections are requested.
-
-```json
-{
-  "status": "ready",
-  "assumptions": [],
-  "grounding": {"evidence": "perdre si 5 et 6 gagnent", "source": "RV-NET-GAIN-001"},
-  "steps": [
-    {"id": "win", "tool": "uniform_probability", "args": {"favorable": 2, "total": 6}, "source": "PROB-UNIFORM-001"},
-    {"id": "lose", "tool": "complement_probability", "args": {"p": {"ref": "win"}}, "source": "PROB-COMPLEMENT-001"}
-  ],
-  "answer_ref": "lose"
-}
-```
-
-This example uses the loss question. The optional `grounding` field links a
-verbatim passage in the question to a retrieved modeling note. A grounding object can also carry a
-`target` label and a `unit` string, empty if dimensionless. Supply both fields
-when labeling a result. The validator checks the passage and source ID. The renderer takes the citation and its
-verification state from the retrieved note. The JSON `verification` field
-reports the status of the calculation and marks the interpretation unverified.
-
-Steps require tools in the current run catalog, not source mappings. A step's
-optional source must be present in retrieval and associated with that tool.
-Modeling grounding still requires exact question evidence and a retrieved
-source. Integers, exact fraction objects, nested arrays and references to
-earlier results are supported. The final reference selects a computed value.
-A terminal provider response has exactly `status` and `message`, with status
-`needs_clarification` or `unsupported`.
-
-`model.backend` selects the provider. The default is `mock`. Retrieval uses the
-existing `rag` settings and execution uses the configured `math` limits.
-Under `agent`, `max_plan_steps`, `max_response_chars` and `max_argument_depth`
-bound each proposed plan. `max_result_bits` bounds exact output components.
-`max_model_calls`, `max_retries` and `max_tool_calls` bound the entire solve,
-including failed calls. The runtime deadline is cooperative between synchronous
-operations. Setting `detailed_trace=false` omits argument values.
-Setting `allow_standard_assumptions=false` requires confirmation of listed
-assumptions before execution. Facts stated in the exercise may be used directly.
-
-Solve exits 0 when solved, 2 for clarification, unsupported or malformed input,
-3 for provider unavailability and 4 for resource, validation or invariant
-failure. Passing the checks establishes numerical and structural properties.
-Assessing whether a plan accurately models new wording remains a separate task.
-
-## Retrieve course concepts
-
-From the repository root, after installation:
-
-```sh
-uv run --locked --offline alea retrieve 'Combien de tirages ordonnés sans remise ?'
-printf '%s\n' 'What is the expected value?' | uv run --locked --offline alea retrieve --format json
-uv run --locked --offline alea coverage
-uv run --locked --offline python -m alea.retrieval.evaluate
-```
-
-In Python, call `retrieve(question, load_settings().rag)` from
-`alea.retrieval`. The result carries a corpus SHA-256, ranked concept records
-with BM25 scores, complete Markdown excerpts, provenance, verification status,
-formulas and conditions. Candidate records describe registered Python parameter
-and return types, versions and source IDs. Retrieve treats Markdown as data.
-The caller decides whether a concept applies to the question before using any tool.
-
-`matched` indicates a lexical match. `no_match` means no indexed term cleared
-the score filter. `context_limit` means matches exceeded the budget.
-`empty_query` reports blank input and exits 2. Other retrieval statuses exit 0.
-Input, configuration and corpus errors exit 2 with diagnostics on stderr.
-JSON goes to stdout. The coverage command lists every ingested source ID and
-its registered tools, with an empty array for unmapped concepts in JSON.
-
-| Retrieval setting | Effect |
-| --- | --- |
-| `rag.course_path` | UTF-8 Markdown file or directory containing chapters. Directory indexing recursively sorts `*.md`, skips symlinks and excludes originals under `sources/`. |
-| `rag.vocabulary_path` | TOML file with stop words and bilingual synonym groups. Longest phrases match first, before stop-word removal. |
-| `rag.bm25_k1`, `rag.bm25_b` | Term-frequency saturation (≥ 0) and length normalization (0–1). |
-| `rag.verified_boost` | Multiplier bonus for relevant verified notes. |
-| `rag.title_weight` | Weight of matching concept headings. Set to zero to use body and heading terms together in BM25 without a heading bonus. |
-| `rag.min_score`, `rag.top_k` | Minimum BM25 score and maximum ranked sources considered. Zero-overlap sources are always omitted. Source ID breaks score ties. |
-| `rag.max_candidate_tools` | Maximum distinct registered schemas, ranked from tool ID, description, formula and applicability, with an additional signal from matching course concepts. |
-| `rag.context_token_budget` | Upper bound on estimated context units. Each word or punctuation mark in a compact JSON hit or schema counts as one unit. The diagnostic envelope is excluded. Model-specific tokenization belongs in the future backend. |
-
-To extend the course, follow an existing `## STABLE-ID — Title` section. Start
-each section with contiguous single-line metadata bullets for `Source`,
-`Verification`, and `Applicability`, plus optional `Formula` and comma-separated
-`Related` IDs. Keep definitions, examples, counterexamples and any more detailed
-citation in the section. Cite only material the project has permission to use.
-The retrieval call rebuilds its small index from the configured files.
-The note index uses bilingual course text. Tool schemas are ranked separately
-from registered metadata and remain discoverable when there are no notes. The
-query normalizer recognizes repeated letters in uppercase or quoted words
-when an exercise asks about arranging letters. It adds a retrieval term
-for multiset permutations and leaves counting to the registered tool.
-
-The development evaluation uses expected source IDs in
-[data/evaluation/retrieval-dev.jsonl](data/evaluation/retrieval-dev.jsonl).
-For each query it divides the number of expected IDs present in the returned
-context by the number annotated, then averages across queries. Set
-`ALEA_RAG__TOP_K` to compare cutoffs. See [M2 progress](docs/progress.md)
-for measured recall, coverage and limitations.
-
-## Worked example — net gain on a fair die
-
-Stake $1 on a fair six-sided die. A 5 or 6 returns $2 including the stake,
-for a net gain of $1. Each of the other four faces returns $0, for a net
-gain of −$1. After installation, this example runs in `uv run --locked --offline python`.
-
-```python
-from alea.tools import (
-    complement_probability,
-    expectation,
-    uniform_probability,
-    variance,
-)
-
-faces = range(1, 7)
-winning_faces = {5, 6}
-win = uniform_probability(len(winning_faces), len(faces))
-lose = complement_probability(win)
-net_gain = [(2 - 1, win), (0 - 1, lose)]
-print(win, lose, expectation(net_gain), variance(net_gain))
-# 1/3 2/3 -1/3 8/9
-```
-
-The mean is (+1)(1/3) + (−1)(2/3) = −1/3 dollar per bet.
-The squared deviations from that mean are (4/3)² and (−2/3)².
-Their weighted sum is (1/3)(16/9) + (2/3)(4/9) = 8/9 dollar².
-The face-count calculation relies on equiprobability.
-
-## Mathematical API
-
-Import the functions from `alea.tools`.
-
-| Functions | Inputs and results |
-| --- | --- |
-| `count_product`, `ordered_with_replacement`, `arrangement`, `factorial`, `permutation_with_repetition`, `combination`, `power_set_size` | Exact integer counts. Supply stage sizes or group multiplicities as a sequence. Selection without replacement requires 0 ≤ k ≤ n. The empty selection counts once. |
-| `binomial_expansion`, `stirling_approximation` | The first returns the integer coefficients of (a+b)ⁿ in increasing powers of b. The second returns the leading floating-point approximation to n! for n ≥ 1. |
-| `uniform_probability`, `complement_probability` | Exact `Fraction` probabilities. Count elementary outcomes only when the finite universe is equiprobable. |
-| `expectation`, `variance`, `standard_deviation` | Supply a sequence of distinct (outcome, probability) tuples with exact masses summing to one. Expectation and population variance return `Fraction`. Standard deviation returns a `Fraction` for rational roots and a `float` approximation for irrational roots. |
-
-Additional chapters and tool families are listed in the
-[coverage matrix](docs/course-coverage.md).
-
-| Chapter | Phase B coverage |
-| --- | --- |
-| Combinatorics | Cartesian-product cardinality, ordered and unordered selections with or without repetition, multinomial coefficients and binomial coefficient rows. |
-| Events and conditioning | Union, three-event inclusion-exclusion, conditional and independent intersections, independence checks, total probability, Bayes and probability trees. |
-| Finite discrete variables | Point masses, CDF, explicit open or closed intervals, raw moments, expectation, variance and standard deviation. |
-| Standard discrete laws | Bernoulli, binomial, geometric, hypergeometric and Poisson. Binomial, hypergeometric and Poisson have closed integer interval tools. Geometric has a CDF with trial indices starting at one. |
-| Standard continuous laws | Uniform, exponential and normal density, CDF, interval probability, mean and variance. Exponential parameters use a rate. Normal parameters use a standard deviation. |
-| Composition | Exact addition, subtraction, multiplication, division, integer powers and summation. Reference outputs from prior steps as arguments. |
-
-Exact input accepts integers and rational objects. Discrete interval flags
-use JSON booleans. Binomial and hypergeometric probabilities are exact, and
-positive geometric mass and CDF operations preserve rational arithmetic.
-Poisson and transcendental density and probability calculations use binary64
-approximations. The JSON field `result_precision` distinguishes exact and
-approximate outputs. Extremely small tails can round to zero. Arithmetic
-tools require exact operands.
-
-Correct tool execution establishes numeric consistency. For example, event
-overlaps must fit their marginals, distributions must normalize, and Bayes
-requires positive evidence. The question still has to justify the choice of
-model, independence, a partition or whether sampling uses replacement.
-The original course was unavailable for this audit. Joint laws, covariance
-and correlation await course confirmation.
-
-The [development exercises](data/evaluation/exercises-dev.jsonl) contain
-authored plans and independent expected outcomes. They exercise the complete
-local pipeline, including bilingual multi-step plans and terminal outcomes.
-These fixtures are available for development and should be excluded from
-future held-out evaluation.
-
-Counts require Python integers. Outcomes and probabilities accept integers and
-`fractions.Fraction`. For exact decimal input, use `Fraction("0.1")`. Invalid
-types raise `TypeError`, and invalid mathematical domains raise `ValueError`.
-
-Direct calls use the built-in math limits. Pass `limits=load_settings().math`
-from `alea.config` to apply a configured profile. `math.max_count_input`
-bounds counts, including the sum of multiset multiplicities.
-`math.max_enumerated_outcomes` bounds sequence lengths and binomial row size.
-`math.max_rational_bits` bounds reduced numerators and denominators of rational
-inputs, running sums and results. Exceeding a bound or the representable float
-range raises `alea.tools.MathLimitError`.
-
-`TOOL_REGISTRY["combination"]`, for example, exposes the tool's version, named
-Python parameter schema, return annotation, formula, conditions, examples and
-source IDs. Its `call({"n": 4, "k": 2})` returns 6. Each source ID refers to
-a provisional, project-authored note in [the supplementary corpus](knowledge/supplementary/cours.md).
-
-## Run the foundation checks
-
-From the repository root, use Python 3.11 or newer and uv.
-Run `make install` to install the project and its locked development tools.
-For an offline install with cached packages, use `UV_OFFLINE=1 make install`.
-Run `make help` to list the Make targets and see ALEA's commands, flags and an example.
-
-```sh
+git clone https://github.com/Noureddine-1954/ALEA.git
+cd ALEA
 make run
-make run ARGS="solve --demo win --format json"
-make lint-strict
-uv run --locked --offline pytest
-uv run --locked --offline ruff check .
 ```
 
-`make lint-strict` runs strict mypy and Flake8 on the package, tests and
-Kaggle scripts.
-`make clean` removes build outputs, coverage data, tool caches and Python
-bytecode caches under `src` and `tests`. It keeps the virtual environment.
+This is the HTTPS form of the configured Git origin. Anonymous cloning
+requires the repository to be public.
+`make run` creates the locked environment with plotting dependencies and
+starts the web app at `http://127.0.0.1:8765`. A new installation selects
+the public inference gateway without asking for an account or a key.
+**The gateway has not been deployed for this checkout.** The app opens,
+but real inference through the default profile requires a verified public
+gateway URL. [Gateway status and deployment](docs/gateway.md)
 
-A successful configuration check exits 0 and writes a summary to stdout. Invalid input or
-configuration exits 2 with a diagnostic on stderr.
-
-## Configure a run
-
-[config/default.toml](config/default.toml) lists every setting. Precedence, from
-lowest to highest, is built-in defaults, base TOML, selected profile TOML,
-environment, then CLI. To change a single value, override just its key.
-
-| Setting | How to select it |
+| Provider | First use |
 | --- | --- |
-| Base file | `--config FILE` overrides `ALEA_CONFIG`. The default lookup is `config/default.toml` in the working directory. An explicitly selected file must exist. |
-| Profile | `--profile NAME` overrides `ALEA_PROFILE`, then the base file's top-level `profile`. The default is `mock`. Profile tables are loaded from `profiles/NAME.toml` beside the base file. A built-in mock profile is available for a standalone installation. |
-| Any TOML setting | `ALEA_<SECTION>__<KEY>` in uppercase, e.g. `ALEA_APP__LANGUAGE=en`. Use raw strings, decimal numbers, and `true` or `false` for booleans. |
-| CLI overrides | Repeat `--set section.key value`. The last value for a key wins. `--format text` or `--format json` takes priority over `--set app.output_format`. |
+| Public gateway | The default. Once deployed, no locally configured inference credential is required. |
+| Direct Groq | Run `make configure` with a fresh personal key under your own account and quota. |
+| Local model | Start an authorized llama.cpp endpoint on `127.0.0.1:8080` and select `local`. |
+| Offline demonstration | Run `make run ARGS='--profile mock'` for clearly labeled scripted plans. |
 
-Relative course, dataset, output and local model paths use the **base file's
-directory** across all override layers. When running with built-in defaults
-alone, paths use the working directory. Checking settings does not open these
-paths or create them. Custom profiles follow the same TOML section layout as the
-base file.
+`make setup` remains available for an offline verification after installing
+the environment. Saved provider choices and explicit overrides still work.
 
-`model.api_key_env` holds the name of a credential variable. Keep the credential
-in the process environment. The configuration check needs no credentials and
-performs no inference or network requests. Configuration for later milestones
-is available under `model`, `rag`, `agent`, `evaluation`, `remote`
-and `theme`.
+The release workflow was exercised on Fedora Linux 43 with CPython 3.14.10.
+See the [verification record](docs/FINAL_STATUS.md) for exact checks and known
+gaps. Other platforms have no release verification in this record.
 
-The [decision log](docs/decisions.md) records the course format and remaining
-milestones.
+## Use ALEA
 
-### Conversational workspace
+![Desktop ALEA conversation showing a verified fraction](docs/soutenance/figures/release-desktop.png)
 
-```sh
-uv run --locked --offline --extra visualization python -m alea.web --profile mock
-```
+The conversation view supports follow-ups and numbered exercises. Turn on
+**Graphs** before submitting an exercise, and expand **Solution details** to
+inspect tool parameters, provenance, verification and JSON. The **Experiments**
+view previews and runs reference campaigns on a launcher-authorized model.
+**Automated tests** runs the actual verification suite and reports collected
+items, failures and subtests. [Mobile dark theme](docs/soutenance/figures/release-mobile.png)
+· [Verification view](docs/soutenance/figures/release-tests.png)
 
-Open `http://127.0.0.1:8765`. The chat supports searchable browser-local
-conversations, edit and retry, light and dark themes, and the same authorized
-solver as the CLI. Use Shift+Enter for a line break, Ctrl/⌘+K to search, and
-Ctrl/⌘+Shift+O for a new conversation. Inline LaTeX uses the bundled KaTeX
-0.16.25 browser assets under their MIT license. Graphs use the existing
-visualization extra. The solution JSON download preserves exact values.
+Use `make cli` for the interactive terminal. Type `/help` for commands,
+`/multiline` for a complete exercise, `/trace` for technical evidence and
+`/export` for the checked solution artifact. To start the scripted terminal,
+use `make cli ARGS='--profile mock'` and type `/demo win`.
 
-The web server binds to IPv4 loopback and accepts work from its own origin.
-An operator can add a configured model profile with `--allow-profile NAME`.
-Network and cost restrictions still apply to each profile. Each request
-provides at most six preceding turns from the active conversation, capped at
-4,800 question and summary characters. Previous turns are untrusted context.
-Editing an earlier question starts a branch and preserves the original chat.
-
-The progress stream reports completed handoffs in the real solver. For a
-provider and model that accept SSE with the configured output format, opt in
-with `--set model.stream_conversation true`. The solver assembles private plan
-deltas and validates the complete plan before showing the mathematical result.
-Stop cancels the browser request. A buffered upstream call may finish on its
-provider even after the browser disconnects. The mock uses real tool execution
-with scripted plans, including a demonstrated dice follow-up.
-
-HTTP rate-limit retries are opt-in with
-`--set model.rate_limit_retries 1`. ALEA retries an HTTP 429 only when
-the server supplies a numeric `Retry-After` delay within both
-`model.max_retry_after_seconds` and the remaining request budget.
-The default performs one transport attempt. The evaluator records
-transport attempts separately from plan corrections.
-
-The web workspace also shows measured offline retrieval and an illustrative
-Beta–Bernoulli decision. To display real accuracy, coverage, latency and
-token counts, supply the independently reviewed JSON generated by the
-benchmark protocol with `--reviewed-report PATH`. Enable observation with
-`--set reasoning.observe true --set reasoning.fit_path PATH` to use a
-compatible fit. The reason for falling back remains visible when support
-or provenance is insufficient. The solver response and solution export
-remain independent of the recommendation.
-
-### Interactive terminal
+Use the noninteractive CLI for exact JSON and reproducible graphs.
 
 ```sh
-uv run --locked --offline alea
+uv run --locked --offline --extra visualization alea solve --profile mock --demo win --format json
+uv run --locked --offline --extra visualization alea inspect --profile mock
+make graphs
 ```
 
-With a terminal, the default launches the conversational prompt. Piped stdin
-and explicit `solve` and JSON options keep their existing behavior. Use
-`/help` for commands, `/demo win` for the scripted dice example, and
-`Et la variance du gain ?` as a follow-up. `/multiline` accepts lines until
-a line containing only a period. GNU Readline or libedit provides tab
-completion and prompt history where installed. `/history` and `/resume ID`
-reopen conversations under the configured output directory. `/graphs` and
-`/export` save artifacts for the latest solution.
+Examples included in the offline demo:
 
-See the [completion plan](docs/COMPLETION_PLAN.md), [experimental protocol](docs/benchmark.md#stage-071-pilot)
-and [French defense materials](docs/soutenance/README.md).
+- Choose three objects from eight. The unordered count is `56`.
+- On a fair die, faces five and six give two outcomes out of six, so the
+  probability is `1/3`. With net gains of +1 and −1, the expectation is
+  `−1/3` and the variance is `8/9`.
+- The standard normal density at zero is `1/√(2π)`, approximately `0.398942`.
+  The graph command exports density and distribution figures in PNG and SVG.
+
+| Command | Purpose |
+| --- | --- |
+| `make setup` / `make configure` | Install and verify / select or change the local profile |
+| `make run` / `make web` / `make cli` | Launch the configured app / pass web or terminal flags through `ARGS` |
+| `make demo` / `make graphs` | Scripted examples / export standard normal graphs |
+| `make test` / `make lint` | Locked tests / strict typing, Flake8 and Ruff |
+| `make benchmark` | Audit the 24-question paired development selection offline |
+| `make moulinette MOULINETTE_SIZE=8` | Generate a balanced Moulinette corpus offline (`8`, `100`, `500`, `1000` or `5000`) |
+| `make moulinette-test` | Independently verify generator families and staged corpora |
+| `make moulinette-evaluate MOULINETTE_SIZE=8 AUTHORIZE=1` | Explicitly authorize a remote paired A–D run |
+| `make moulinette-resume MOULINETTE_SIZE=8 AUTHORIZE=1` | Resume that run from its existing checkpoint |
+| `make moulinette-graphs MOULINETTE_OUTPUT=runs/moulinette-live-8` | Regenerate SVGs from a completed run |
+| `make doctor` / `make remove-key` | Check the selected profile / remove the saved key |
+| `make clean` / `make help` | Remove build outputs and test caches / list commands |
+
+## Mathematics and architecture
+
+```mermaid
+flowchart LR
+  Q[Exercise and relevant context] --> R[Retrieve authorized tools and course notes]
+  R --> P[Model proposes a structured plan]
+  P --> V[Validate plan and premises]
+  V --> M[Execute deterministic mathematics]
+  M --> S[Checked results and derivation]
+  S --> G[Graphs and exact solution export]
+  S --> E[Reference evaluation and independent review]
+```
+
+The four provisional chapters are combinatorics, events and conditioning,
+discrete laws and moments, and continuous densities and distributions.
+Retrieval (RAG) looks up relevant notes and tool metadata under independent
+resource controls. A planner can select allowlisted functions, and validation
+checks the references, types, applicability conditions and result invariants.
+The engine uses exact rational arithmetic where supported, with declared
+approximations for laws requiring numerical evaluation. The checked
+calculation supports the derivation. A human still needs to verify that the
+model correctly represents the exercise. Graphs use typed solution data.
+
+[Course scope and tool inventory](docs/curriculum-audit.md) ·
+[Architecture](docs/architecture.md) ·
+[Solution contract](docs/solution-contract.md) ·
+[Mathematical graphs](docs/visualization.md)
+
+## Evidence and reproduction
+
+The frozen reference dataset separates question text from evaluator-only
+keys and groups related exercises by family. Paired modes compare A (model),
+B (model with course knowledge), C (model with mathematical tools), D (both
+resources) and E (both resources with bounded correction). The laboratory also
+offers matched BM25 and Balanced BM25 development runs. Remote inference
+requires reviewing the trial, request and output-token ceilings and explicitly
+authorizing each campaign. The server checks the selected profile and rejects
+profiles marked billable. Account quotas must be checked with the provider.
+
+The offline diagnostic on 122 primary development questions measured mean
+linked-tool recall of **52.60%** for BM25 and **69.54%** for Balanced BM25.
+These are retrieval measurements. The project has encouraging manual
+real-model feedback. Independently reviewed overall correctness, latency,
+calibration and the **95% overall correctness target** are separate release
+gates. `make benchmark` reproduces the selection audit. The benchmark protocol
+gives the actual inference, resume, review and artifact export commands.
+
+For reviewed binary outcomes, the laboratory treats correctness as Bernoulli.
+It shows empirical rates and compares outcomes by exercise family where the
+data support it. The Beta–Bernoulli model updates evidence from reviewed
+development families, and expected loss compares answering with abstaining.
+The illustrative mode teaches the same mathematics with explicitly
+illustrative observations. The runtime observes validated fits without
+changing the solver’s decision.
+
+[Evaluation and ablation protocol](docs/benchmark.md) ·
+[Reference dataset](data/evaluation/reference-v1/README.md) ·
+[Probability and reliability](docs/probabilistic-reasoning.md) ·
+[French defense](docs/soutenance/README.md)
+
+### Moulinette development coverage
+
+The deterministic, offline generator contains **91 mathematical task
+families**: 75 scalar authorized operations and 16 multi-step compositions,
+covering **58 course concepts**. The family allocation is 13 COMB, 24 PROB,
+24 DISCRETE and 30 CONTINUOUS. The seed-42 staged corpora are balanced across
+the four chapters; their actual coverage is:
+
+| Exercises | Families | Concepts | Difficulty: intro / intermediate / advanced | Multi-step |
+|---:|---:|---:|---:|---:|
+| 8 | 8 / 91 | 11 / 58 | 2 / 6 / 0 | 4 |
+| 100 | 86 / 91 | 57 / 58 | 19 / 69 / 12 | 16 |
+| 500 | 91 / 91 | 58 / 58 | 96 / 342 / 62 | 88 |
+| 1,000 | 91 / 91 | 58 / 58 | 191 / 684 / 125 | 178 |
+| 5,000 | 91 / 91 | 58 / 58 | 951 / 3,414 / 635 | 888 |
+
+`make moulinette` generates the selected size without provider calls.
+`make moulinette-evaluate` runs the existing paired A–D evaluator, but requires
+the explicit `AUTHORIZE=1` flag, an authorized provider profile and reviewed
+quota. Reuse the same size, seed, profile and output directory to resume with
+`make moulinette-resume`. Evaluation graphs are generated from actual run
+artifacts; `make moulinette-graphs` regenerates them. These generated families
+are development evidence and remain separate from the frozen curated held-out
+benchmark. No overall model-accuracy result is claimed without real inference
+and independent review. See [the family matrix](docs/moulinette-coverage.csv),
+[generation and campaign commands](docs/moulinette.md), and the [architecture](docs/architecture.md).
+
+## Configuration, privacy and troubleshooting
+
+The project loads defaults, base configuration, the selected provider profile,
+and saved settings for that profile. Environment variables then override
+settings, followed by command-line flags. `--profile` overrides `ALEA_PROFILE`,
+which overrides the saved selection. `ALEA_CONFIG` or `--config` chooses a
+different base file. `GROQ_API_KEY` takes precedence over the optional saved
+credential, even when explicitly set to an empty value.
+
+Setup stores provider preferences in ignored `.alea/profile.toml`. With consent,
+the official Groq profile reads a private owner-only file in ignored `.alea/`.
+Keep the project directory private. Revoke any keys previously exposed in `.grok_api_key` or `.env.example`
+and use a fresh one. The key’s local legacy file is ignored, and historical Git
+copies still require revocation. Keep credentials out of terminal commands,
+commits, bug reports and screenshots. Configured remote inference sends
+the question and applicable conversation or retrieved context to the provider.
+
+If setup fails, check `python3 --version`, `uv --version`, disk space and access
+to the package index, then rerun `make setup`. The environment and default uv
+cache live in `.venv/` and `.uv-cache/` in the checkout, including on
+space-constrained workstations. Override `UV_CACHE_DIR` with a writable path
+if needed. For model errors, use `make doctor`. For an occupied web port, use
+`make web ARGS='--port 8766'`. The browser stores conversations locally on
+the selected origin. Keep the web server bound to loopback.
+
+[Settings reference](config/default.toml) · [Provider profiles](config/profiles)
+
+## Development and attribution
+
+- `src/alea/mathematics` and the registry contain pure formulas, typed tool
+  metadata and validation. Add a mathematical reference, applicability
+  conditions and boundary tests before exposing a new tool.
+- `src/alea/agent`, `src/alea/retrieval` and `knowledge/` handle planning and
+  evidence. Use the [authorized source workflow](docs/knowledge.md).
+- `src/alea/evaluation` and `data/evaluation` hold the evaluator and frozen
+  datasets. Follow the dataset’s provenance and split rules when adding tasks.
+- `src/alea/web_assets`, `tests/` and `docs/soutenance/` contain the interfaces,
+  regression suite and academic presentation material.
+
+Make focused changes, run `make test` and `make lint`, and record new evidence in
+the existing [progress log](docs/PROGRESS.md). The repository history credits
+Noureddine El moutaouakkil and the Git identity `Noureddine-1954`. The official
+course materials and exact Ifzarne edition still need reconciliation.
+
+## Release and licensing
+
+The proposed initial version is **0.1.0**. The original project code
+has no approved release license yet. Vendored KaTeX retains its upstream
+notice. [Release checklist](docs/FINAL_STATUS.md#public-release-gate) ·
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+When the public gateway returns HTTP 429, wait for the displayed retry
+interval or select an authorized alternative. During an outage, launch
+`make run ARGS='--profile mock'` for the explicit scripted demo.

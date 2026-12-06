@@ -1,11 +1,20 @@
-bash <<'BASH'
-export GROQ_API_KEY="$(cat "$HOME/.config/alea/groq.key")"
+bash -c '
+echo "=== NODE.JS ==="
+node --version
+npm --version
 
-uv run --locked --offline alea solve \
-    --profile groq \
-    --set remote.allow_network true \
-    --set reasoning.observe true \
-    --set agent.max_model_calls 2 \
-    --set agent.max_retries 1 \
-    "Une urne contient 7 boules rouges et 5 boules bleues. On tire simultanément 4 boules. Quelle est la probabilité d'obtenir exactement 3 boules rouges ?"
-BASH
+echo "=== GATEWAY FILES ==="
+find gateway -maxdepth 2 -type f \
+    -not -path "*/node_modules/*" \
+    -not -name ".dev.vars*" \
+    -not -name ".env*"
+
+echo "=== DEPLOYMENT GUIDE ==="
+cat docs/gateway.md
+
+echo "=== ALEA GATEWAY PROFILE ==="
+cat config/profiles/gateway.toml
+
+echo "=== PACKAGE CONFIGURATION ==="
+cat gateway/package.json
+'

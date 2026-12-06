@@ -6,12 +6,14 @@ import json
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from fractions import Fraction
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import cast
+from typing import Protocol, cast
+from uuid import uuid4
 
 from alea.agent import solve
 from alea.agent.explain import answer_summary, explanation
@@ -20,11 +22,15 @@ from alea.agent.provider import DEMO_FOLLOWUPS, DEMO_QUESTIONS
 from alea.agent.render import render
 from alea.config import load_settings
 from alea.conversation import followup_history, read_history
+from alea.lab import Job, Lab, verification
 from alea.reasoning.artifact import digest_field, object_fields, observe_configured
+from alea.reasoning.plots import beta_density, loss_endpoints, reliability_points
+from alea.reasoning.probability import Beta
 from alea.reasoning.reliability import (
     DEFAULT_LOSS_POLICY,
     DEFAULT_PRIOR,
     Estimate,
+    LossPolicy,
     compare_losses,
 )
 from alea.registry import TOOL_REGISTRY, ToolRegistry
@@ -38,6 +44,7 @@ MAX_BODY = 64_000
 ASSETS = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
+    "/lab.js": ("lab.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
     "/retrieval.json": ("retrieval.json", "application/json"),
     "/math.js": ("math.js", "text/javascript"),
@@ -46,9 +53,21 @@ ASSETS = {
 }
 
 
-def illustrative_decision() -> dict[str, object]:
-    estimate = Estimate(8, 10, DEFAULT_PRIOR)
-    losses = DEFAULT_LOSS_POLICY
+class CampaignPlan(Protocol):
+    def preview(self) -> dict[str, object]: ...
+    def job(self, identifier: str, *, resume: bool) -> Job: ...
+
+
+CampaignPlanner = Callable[[Mapping[str, object], Mapping[str, Settings]], CampaignPlan]
+
+
+def illustrative_decision(
+    successes: int = 8,
+    failures: int = 2,
+    prior: Beta = DEFAULT_PRIOR,
+    losses: LossPolicy = DEFAULT_LOSS_POLICY,
+) -> dict[str, object]:
+    estimate = Estimate(successes, successes + failures, prior)
     decision = compare_losses(
         estimate.posterior.mean,
         correct=losses.correct,
@@ -61,10 +80,73 @@ def illustrative_decision() -> dict[str, object]:
         "prior": [estimate.prior.alpha, estimate.prior.beta],
         "posterior": [estimate.posterior.alpha, estimate.posterior.beta],
         "mean": str(estimate.posterior.mean),
+        "posterior_variance": str(estimate.posterior.variance),
+        "beta_points": [
+            [x, beta_density(prior, x), beta_density(estimate.posterior, x)]
+            for index in range(1, 100)
+            for x in (index / 100,)
+        ],
+        "loss_endpoints": [
+            [float(item) for item in endpoints] for endpoints in loss_endpoints(losses)
+        ],
         "losses": [str(losses.correct), str(losses.incorrect), str(losses.abstain)],
         "answer_loss": str(decision.answer_loss),
         "abstain_loss": str(decision.abstain_loss),
         "recommendation": decision.recommended,
+    }
+
+
+def illustration_request(value: object) -> dict[str, object]:
+    fields = object_fields(value)
+
+    def count(key: str, minimum: int) -> int:
+        raw = fields.get(key)
+        if type(raw) is not int or not minimum <= raw <= 100:
+            raise ValueError("Enter integer counts in the displayed range.")
+        return raw
+
+    def loss(key: str) -> Fraction:
+        raw = fields.get(key)
+        if not isinstance(raw, str) or not re.fullmatch(
+            r"[0-9]{1,8}(?:[./][0-9]{1,8})?", raw
+        ):
+            raise ValueError("Enter a decimal or fraction loss from 0 to 100.")
+        try:
+            value = Fraction(raw)
+        except (ValueError, ZeroDivisionError):
+            raise ValueError(
+                "Enter a decimal or fraction loss from 0 to 100."
+            ) from None
+        if not 0 <= value <= 100:
+            raise ValueError("Enter a decimal or fraction loss from 0 to 100.")
+        return value
+
+    return illustrative_decision(
+        count("successes", 0),
+        count("failures", 0),
+        Beta(count("alpha", 1), count("beta", 1)),
+        LossPolicy(loss("correct"), loss("incorrect"), loss("abstain")),
+    )
+
+
+def calibration_summary(path: Path) -> dict[str, object]:
+    points = reliability_points(path)
+    report = object_fields(decode_json(path.read_text(encoding="utf-8")))
+    return {
+        key: report.get(key)
+        for key in (
+            "development_fingerprint",
+            "reviews",
+            "scored",
+            "brier",
+            "base_rate_brier",
+            "replay_mean_loss",
+            "always_answer_mean_loss",
+            "policy_abstentions",
+            "tested_strata",
+        )
+    } | {
+        "points": [[float(x), float(y), n] for x, y, n in points],
     }
 
 
@@ -83,11 +165,28 @@ def reviewed_summary(path: Path) -> dict[str, object]:
         "prompt_tokens",
         "completion_tokens",
         "backend_failures",
+        "bernoulli",
+        "family_success",
+        "correctness_given_correct_modeling",
+        "by_chapter",
+        "tool_selection_correct",
+        "cumulative_correctness",
+        "scored_correct_answers",
+        "scored_incorrect_answers",
+        "trial_statuses",
+        "p95_inference_seconds",
+        "solved_after_correction",
+        "corrected_trials",
+        "parameters_correct",
     )
     return {
         "results_sha256": digest,
         "split": report["split"],
         "model": report["model"],
+        "dataset": report.get("dataset"),
+        "selection": report.get("selection"),
+        "seed": report.get("seed"),
+        "paired": report.get("paired_family_contrasts"),
         "modes": {
             mode: {key: object_fields(stats).get(key) for key in fields}
             for mode, stats in object_fields(report["metrics"]).items()
@@ -276,7 +375,10 @@ def handler_for(
     port: int,
     *,
     reviewed: dict[str, object] | None = None,
+    calibration: dict[str, object] | None = None,
     profiles: Mapping[str, Settings] | None = None,
+    lab: Lab | None = None,
+    prepare_campaign: CampaignPlanner | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     origin = f"http://127.0.0.1:{port}"
     available = {settings.profile: settings, **(profiles or {})}
@@ -328,12 +430,21 @@ def handler_for(
                         "max_question_chars": settings.app.max_question_chars,
                         "illustration": illustrative_decision(),
                         "reviewed": reviewed,
+                        "calibration": calibration,
                         "current_profile": settings.profile,
                         "followups": tuple(DEMO_FOLLOWUPS),
                         "profiles": {
                             name: {
                                 "backend": item.model.backend,
                                 "model": item.model.id,
+                                "campaign": prepare_campaign is not None
+                                and item.model.backend != Backend.MOCK
+                                and not item.model.billable
+                                and bool(item.model.base_url and item.model.id)
+                                and (
+                                    item.model.backend == Backend.LOCAL_LLAMA
+                                    or item.remote.allow_network
+                                ),
                                 "max_question_chars": item.app.max_question_chars,
                                 "corrections": item.agent.max_retries,
                                 "reasoning": item.reasoning.observe,
@@ -351,6 +462,8 @@ def handler_for(
                         else {},
                     },
                 )
+            elif self.path == "/api/lab" and lab is not None:
+                self.json(HTTPStatus.OK, lab.snapshot())
             elif self.path == "/api/library":
                 try:
                     _, concepts = load_corpus(settings.rag.course_path)
@@ -401,7 +514,11 @@ def handler_for(
             ] or self.headers.get_all("Origin") != [origin]:
                 self.json(HTTPStatus.FORBIDDEN, {"error": "Invalid local origin"})
                 return
-            if self.path not in {"/api/solve", "/api/conversation"}:
+            experiment_routes = {"/api/lab", "/api/lab/preview"}
+            routes = {"/api/solve", "/api/conversation", "/api/illustration"}
+            if lab is not None:
+                routes.update(experiment_routes)
+            if self.path not in routes:
                 self.json(HTTPStatus.NOT_FOUND, {"error": "Unknown route"})
                 return
             try:
@@ -431,6 +548,15 @@ def handler_for(
                 if self.path == "/api/conversation":
                     self.conversation(request)
                     return
+                if lab is not None and self.path in experiment_routes:
+                    self.lab_request(request, lab)
+                    return
+                if self.path == "/api/illustration":
+                    try:
+                        self.json(HTTPStatus.OK, illustration_request(request))
+                    except (ValueError, TypeError) as error:
+                        self.json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+                    return
                 payload = solve_request(request, settings, profiles=available)
             except InvalidBrowserInput as error:
                 self.json(HTTPStatus.BAD_REQUEST, error.payload())
@@ -446,6 +572,43 @@ def handler_for(
                 )
                 return
             self.json(HTTPStatus.OK, payload)
+
+        def lab_request(self, request: object, laboratory: Lab) -> None:
+            try:
+                fields = object_fields(request)
+                action = fields.get("action")
+                if self.path == "/api/lab/preview" or action == "campaign":
+                    if prepare_campaign is None:
+                        raise ValueError(
+                            "Start the workspace with make web for campaigns."
+                        )
+                    campaign = prepare_campaign(fields, available)
+                    if self.path == "/api/lab/preview":
+                        self.json(HTTPStatus.OK, campaign.preview())
+                        return
+                    if fields.get("authorized") is not True:
+                        raise ValueError(
+                            "Confirm the preview before starting inference."
+                        )
+                    resume_id = fields.get("resume", "")
+                    if not isinstance(resume_id, str):
+                        raise ValueError("Invalid campaign identifier.")
+                    identifier = resume_id or uuid4().hex
+                    laboratory.start(
+                        "campaign", campaign.job(identifier, resume=bool(resume_id))
+                    )
+                elif action == "verification" and isinstance(
+                    group := fields.get("group"), str
+                ):
+                    laboratory.start("verification", verification(group))
+                elif action == "cancel":
+                    laboratory.cancel()
+                else:
+                    raise ValueError("Choose a laboratory action.")
+            except (ValueError, OSError) as error:
+                self.json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+                return
+            self.json(HTTPStatus.ACCEPTED, laboratory.snapshot())
 
         def conversation(self, request: object) -> None:
             self.begin(HTTPStatus.OK, "application/x-ndjson", None)
@@ -481,23 +644,37 @@ def handler_for(
     return Handler
 
 
-def main() -> int:
+def main(
+    *,
+    prepare_campaign: CampaignPlanner | None = None,
+    default_profile: str | None = None,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--profile")
     parser.add_argument("--allow-profile", action="append", default=[])
     parser.add_argument("--reviewed-report", type=Path)
+    parser.add_argument("--calibration-report", type=Path)
     parser.add_argument("--set", action="append", nargs=2, default=[])
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error("Choose a port from 1024 through 65535")
+    laboratory = Lab()
     try:
         settings = load_settings(
-            args.config, profile=args.profile, overrides=dict(args.set)
+            args.config,
+            profile=args.profile,
+            default_profile=default_profile,
+            overrides=dict(args.set),
         )
         reviewed = (
             reviewed_summary(args.reviewed_report) if args.reviewed_report else None
+        )
+        calibration = (
+            calibration_summary(args.calibration_report)
+            if args.calibration_report
+            else None
         )
         profiles = {
             name: load_settings(args.config, profile=name, overrides=dict(args.set))
@@ -506,11 +683,20 @@ def main() -> int:
         }
         with ThreadingHTTPServer(
             ("127.0.0.1", args.port),
-            handler_for(settings, args.port, reviewed=reviewed, profiles=profiles),
+            handler_for(
+                settings,
+                args.port,
+                reviewed=reviewed,
+                calibration=calibration,
+                profiles=profiles,
+                lab=laboratory,
+                prepare_campaign=prepare_campaign,
+            ),
         ) as server:
             print(f"ALEA · http://127.0.0.1:{args.port}", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
+        laboratory.close()
         return 0
     except (ValueError, OSError, KeyError) as error:
         parser.error(str(error))

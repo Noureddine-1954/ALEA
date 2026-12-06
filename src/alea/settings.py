@@ -57,7 +57,7 @@ class ModelSettings:
     quantization: str = ""
     base_url: str = ""
     api_key_env: str = field(
-        default="ALEA_API_KEY", metadata={"pattern": r"[A-Za-z_][A-Za-z0-9_]*"}
+        default="ALEA_API_KEY", metadata={"pattern": r"(?:[A-Za-z_][A-Za-z0-9_]*)?"}
     )
     context_window: int = _positive(4096)
     max_output_tokens: int = _positive(768)

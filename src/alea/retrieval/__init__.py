@@ -276,6 +276,26 @@ def retrieve(
             tool_rows = baseline_tool_head + [
                 row for row in tool_rows if row[1].id != first_tool
             ]
+    # A compound sample can need arithmetic whose names never occur in the
+    # question. Reserve its building blocks before filling remaining slots.
+    simultaneous_sample = re.search(
+        r"\b(?:tir\w*|draw\w*|sampl\w*)\b[^.!?\n]{0,70}"
+        r"\b(?:simultanément|simultaneously)\b",
+        question,
+        re.IGNORECASE,
+    )
+    if "ordered" not in query and ("replaceno" in query or simultaneous_sample):
+        counting_tools = (
+            "combination",
+            "count_product",
+            "uniform_probability",
+            "subtract",
+            "divide",
+            "conditional_probability",
+        )
+        tool_rows = [
+            (0.0, registry[name]) for name in counting_tools if name in registry
+        ] + [row for row in tool_rows if row[1].id not in counting_tools]
     tool_context_limited = False
     note_pool = ranked[: settings.top_k]
     tool_pool = [tool for _, tool in tool_rows[: settings.max_candidate_tools]]

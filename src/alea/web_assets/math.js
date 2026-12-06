@@ -2,6 +2,12 @@
 
 function mathSpan(value, display = false) {
   const result = document.createElement(display ? "div" : "span");
+  if (display) {
+    result.className = "equation-block";
+    result.tabIndex = 0;
+    result.setAttribute("role", "group");
+    result.setAttribute("aria-label", document.documentElement.lang === "fr" ? "Équation" : "Equation");
+  }
   if (window.katex && value.length <= 2000) {
     try {
       window.katex.render(value, result, {displayMode: display, throwOnError: true, trust: false, maxExpand: 150, maxSize: 9});

@@ -45,10 +45,30 @@ def review(
     ):
         raise ValueError("Expected results from a real reference campaign")
     seed = manifest["evaluation_seed"]
-    questions, selection = (
-        select_pilot(dataset, seed) if split == "dev" else select_primary(dataset)
-    )
-    if selection != manifest.get("selection"):
+    recorded = manifest.get("selection")
+    if split == "test":
+        questions, selection = select_primary(dataset)
+    elif isinstance(recorded, dict) and recorded.get("method") == "all-primary-v1":
+        questions, selection = select_primary(dataset)
+    elif (
+        isinstance(recorded, dict)
+        and recorded.get("method") == "explicit-development-v1"
+    ):
+        eligible, _ = select_primary(dataset)
+        candidates = {q.id: q for q in eligible}
+        ids = recorded.get("question_ids")
+        if (
+            not isinstance(ids, list)
+            or not ids
+            or any(not isinstance(q, str) or q not in candidates for q in ids)
+            or len(set(ids)) != len(ids)
+        ):
+            raise ValueError("Invalid explicit development scope")
+        questions = [candidates[q] for q in ids]
+        selection = {"method": "explicit-development-v1", "question_ids": ids}
+    else:
+        questions, selection = select_pilot(dataset, seed)
+    if selection != recorded:
         raise ValueError("Run selection does not match the frozen reference scope")
     rows = [Prediction(**item) for item in result["predictions"]]
     trial_ids = {(r.id, r.mode, r.repetition) for r in rows}
@@ -89,12 +109,13 @@ def review(
                         "justification": key.justification,
                         "assumptions": key.assumptions,
                     },
-                    "proposal": row.solution
+                    "proposal": row.exercise or row.solution
                     if row.solution is not None
                     else {
                         "result": row.result,
                         "message": row.message,
                     },
+                    "presentation": row.presentation,
                     "annotation": {"trial": index, **dict.fromkeys(FIELDS)},
                 }
             )
@@ -142,15 +163,26 @@ def review(
         labels = {i: values for i, values in outcomes.items() if solved[i].mode == mode}
         trials = [row for row in reviewed if row.mode == mode]
         stats = metrics(trials)
-        successes = sum(row.correct is True for row in trials)
-        model = Bernoulli(empirical_probability(successes, len(trials)))
+        scoped = [row for row in trials if row.expected_status == "solved"]
+        successes = sum(row.correct is True for row in scoped)
+        model = Bernoulli(empirical_probability(successes, len(scoped)))
         stats["bernoulli"] = {
             "successes": successes,
-            "trials": len(trials),
+            "trials": len(scoped),
             "mean": str(model.mean),
             "variance": str(model.variance),
         }
+        cumulative_successes = 0
+        cumulative = []
+        for index, row in enumerate(scoped, 1):
+            cumulative_successes += row.correct is True
+            cumulative.append(cumulative_successes / index)
+        stats["cumulative_correctness"] = cumulative
         stats["family_success"] = family_success(trials, seed=seed)
+        stats["by_chapter"] = {
+            chapter: metrics([row for row in trials if row.chapter == chapter])
+            for chapter in sorted({row.chapter for row in trials})
+        }
         modeled = [
             i for i, values in labels.items() if values["modeling_correct"] is True
         ]
@@ -191,6 +223,9 @@ def review(
         "annotations_sha256": sha256(annotation_bytes),
         "reviewed_answers": len(outcomes),
         "split": split,
+        "dataset": manifest["dataset"]["name"],
+        "selection": selection["method"],
+        "seed": seed,
         "model": manifest["model"]["id"],
         "metrics": summary,
         "paired_family_contrasts": contrasts(reviewed, seed=seed),

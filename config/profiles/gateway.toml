@@ -1,0 +1,24 @@
+[model]
+backend = "openai_compatible"
+id = "openai/gpt-oss-120b"
+# Fill in the verified public Worker origin plus /v1 after deployment.
+base_url = ""
+api_key_env = ""
+context_window = 131072
+max_output_tokens = 2048
+structured_output = "json_object"
+temperature = 0.0
+send_seed = false
+stream_conversation = true
+max_prompt_bytes = 64000
+max_http_response_bytes = 1048576
+request_timeout_seconds = 90
+billable = false
+
+[remote]
+allow_network = true
+allow_paid_requests = false
+
+[rag]
+max_candidate_tools = 12
+context_token_budget = 2400
