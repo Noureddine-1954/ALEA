@@ -1,11 +1,12 @@
 name = "alea-inference"
 main = "worker.mjs"
 compatibility_date = "2026-11-01"
+compatibility_flags = ["fetch_redirect_error"]
 workers_dev = true
 preview_urls = false
 
 [vars]
-ENABLED = "false"
+ENABLED = "true"
 
 [observability]
 enabled = false

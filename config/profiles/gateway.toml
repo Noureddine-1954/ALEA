@@ -2,7 +2,7 @@
 backend = "openai_compatible"
 id = "openai/gpt-oss-120b"
 # Fill in the verified public Worker origin plus /v1 after deployment.
-base_url = ""
+base_url = "https://alea-inference.alea-mgsi.workers.dev/v1"
 api_key_env = ""
 context_window = 131072
 max_output_tokens = 2048
