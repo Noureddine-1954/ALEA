@@ -245,8 +245,8 @@ keeps its original transport and configuration. See
 [Groq reasoning](https://console.groq.com/docs/reasoning) and
 [Groq structured outputs](https://console.groq.com/docs/structured-outputs).
 
-For local testing, install Ollama and make the selected model available through
-your approved local setup. Both model weights and the runtime context need
+For local testing, `make local-setup` provisions the missing tools and model.
+Both model weights and the runtime context need
 memory. On this 8-thread i7-8665U laptop, 6.4 GiB RAM was available at inspection
 and no GPU device was detected. Start with the 4B tag (3.3–4.0 GB listed
 artifact sizes). The 9B tag starts around 6.6 GB before runtime overhead and is
@@ -261,7 +261,9 @@ make run-local
 
 The launcher prints the endpoint it selected. While it runs, start the pilot
 in another terminal with that URL, replacing the port below if necessary.
-Generate the eight-case corpus first with `make moulinette MOULINETTE_SIZE=8`.
+The evaluation commands use the developer environment from `make setup`
+with `uv` on `PATH`. Generate the eight-case corpus with
+`make moulinette MOULINETTE_SIZE=8`.
 
 ```sh
 make model-benchmark MOULINETTE_PROFILE=ollama MOULINETTE_OUTPUT=runs/eff-qwen-4b \

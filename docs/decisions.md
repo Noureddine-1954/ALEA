@@ -305,3 +305,14 @@ filenames. [Visualization guide](visualization.md)
   in the independent evaluator.
 - The explicit counting parser produces one plan attempt and zero inference
   requests. Its verified trace remains a valid solution 1.0 artifact.
+
+## Clean-checkout local setup
+
+- Make provisions a missing uv, Python 3.14 and the locked Python
+  environment before starting the existing Ollama launcher. The selected
+  Python provides Zstandard decoding for the Linux release archive. Tools
+  installed by ALEA stay under `.cache/local`.
+- Verify pinned upstream release checksums before installing uv or unpacking
+  Ollama. Reuse an available loopback model and ask the managed daemon to
+  fetch the selected tag only if it is missing. `LOCAL_OFFLINE=1` disables
+  first-run downloads.

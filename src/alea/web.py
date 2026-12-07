@@ -664,6 +664,9 @@ def main(
     parser.add_argument("--profile")
     parser.add_argument("--allow-profile", action="append", default=[])
     parser.add_argument("--local", action="store_true", help="Serve only local Ollama")
+    parser.add_argument(
+        "--provision-local", action="store_true", help=argparse.SUPPRESS
+    )
     parser.add_argument("--check", action="store_true", help="Check the local model")
     parser.add_argument("--reviewed-report", type=Path)
     parser.add_argument("--calibration-report", type=Path)
@@ -674,8 +677,8 @@ def main(
         parser.error("Choose a port from 1024 through 65535")
     if args.local and (args.profile not in (None, "ollama") or args.allow_profile):
         parser.error("Local launch only supports the Ollama profile.")
-    if args.check and not args.local:
-        parser.error("--check requires --local.")
+    if (args.check or args.provision_local) and not args.local:
+        parser.error("Local setup requires --local.")
     laboratory = Lab()
     try:
         settings = load_settings(
@@ -697,7 +700,11 @@ def main(
             for name in args.allow_profile
             if name != settings.profile
         }
-        runtime = local_ollama(settings) if args.local else nullcontext(settings)
+        runtime = (
+            local_ollama(settings, provision=args.provision_local)
+            if args.local
+            else nullcontext(settings)
+        )
         with runtime as active:
             if args.local:
                 print(

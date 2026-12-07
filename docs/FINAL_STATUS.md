@@ -601,3 +601,27 @@ returned a plan that failed text validation, before any math tool could run.
 This is a paired check on one development exercise. Inspect the raw local
 responses on a bounded replay to locate the empty fields before selecting
 the candidate for the larger experiment. [Checkpoint and next steps](PROGRESS.md#local-first-acceptance-plan)
+
+## Clean-checkout local bootstrap
+
+On Fedora Linux x86-64, an isolated source copy in a path containing spaces
+started with no uv or Ollama on `PATH`, no application environment, and an
+empty Ollama model cache. `make run-local` downloaded uv 0.11.13, a managed
+CPython 3.14.5, the locked dependencies, the checksum-verified Ollama 0.40.21
+archive and `qwen3.5:4b`. The browser session endpoint reported Ollama as its
+only available profile. Downloads and installation required no elevated user
+privileges. The installed Ollama runtime occupied 2.6 GiB and the model cache
+occupied 3.1 GiB in this run.
+
+A second launch used `LOCAL_OFFLINE=1` and an unreachable proxy for external
+HTTP traffic. The newly provisioned Ollama model returned the checked
+probability `1/3` in 134.51 seconds. Ctrl+C released the managed Ollama port.
+The same source copy returned the exact combination count `220` without
+inference. The fixture initially followed the tracked course symlink and
+created a duplicate source ID. The corrected fixture preserved the symlink
+as Git does. [Local verification artifacts](../runs/clean-local-bootstrap/)
+
+The locked suite passed 642 tests and 96 subtests. Strict mypy, Flake8,
+Ruff lint and formatting, the 24-question offline benchmark audit, shell
+syntax and `git diff --check` passed. Linux ARM64, macOS and WSL2 package
+selection is documented. The clean-checkout run was on Fedora x86-64.

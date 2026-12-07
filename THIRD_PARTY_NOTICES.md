@@ -9,6 +9,12 @@
   proposed license. Runtime screenshots use system UI fonts and the
   vendored KaTeX font bundle. Python environments and the npm installation
   tree are excluded from publication.
+- **Local inference.** `make run-local` can fetch uv, a Python runtime,
+  Ollama and the selected public model from their upstream distributions.
+  Qwen 3.5 4B is distributed under Apache 2.0.
+  [uv](https://github.com/astral-sh/uv) ·
+  [Ollama](https://github.com/ollama/ollama) ·
+  [Qwen 3.5 4B model card](https://huggingface.co/Qwen/Qwen3.5-4B)
 - **Course knowledge.** The published candidate includes provisional
   project notes and a curriculum mapping. Original course materials
   in private source directories remain excluded. Verify attribution,

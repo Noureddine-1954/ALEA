@@ -12,34 +12,35 @@ probabilités à l’évaluation de la fiabilité du système complet.
 
 ## Démarrage rapide
 
-Sous Linux, il faut Git, GNU Make, Python **3.11 ou ultérieur**, `uv` et un
-navigateur. Utilisez le gestionnaire de paquets de votre distribution ou le
-[guide officiel d’installation de uv](https://docs.astral.sh/uv/getting-started/installation/).
-Prévoyez un dossier accessible en écriture avec suffisamment d’espace.
+Pour le mode local, utilisez Git, Make et un navigateur sous Linux
+(x86-64 ou ARM64) ou macOS 14 ou ultérieur. Sous Windows, utilisez un clone
+dans WSL2. Le premier lancement nécessite Internet, `curl` ou `wget` si
+uv manque et plusieurs Go d’espace disque.
 
 ```sh
 git clone https://github.com/Noureddine-1954/ALEA.git
 cd ALEA
-make run
+make run-local
 ```
 
-Cette URL est la version HTTPS de l’origine Git configurée. Le clonage
-anonyme exige un dépôt public. `make run` crée l’environnement verrouillé avec les dépendances
-graphiques et lance l’application sur `http://127.0.0.1:8765`. Une nouvelle
-installation sélectionne la passerelle publique sans demander de compte
-ni de clé. Le Worker configuré fournit l’inférence hébergée. [Guide de la passerelle](docs/gateway.md)
+Ouvrez `http://127.0.0.1:8765`. La commande prépare au besoin uv, Python 3.14,
+l’environnement Python verrouillé et Ollama, puis télécharge `qwen3.5:4b`
+s’il manque. Les outils installés par ALEA restent dans `.cache/local` et le
+modèle dans le cache habituel d’Ollama. L’inférence tourne sur votre machine
+sans clé API ni droits administrateur. [Version d’Ollama](https://github.com/ollama/ollama/releases/tag/v0.40.21) · [Modèle par défaut](https://ollama.com/library/qwen3.5:4b)
 
 | Fournisseur | Première utilisation |
 | --- | --- |
-| Passerelle publique | Profil par défaut sans clé d’inférence locale. |
+| Passerelle publique | `make run` sélectionne l’inférence hébergée lors d’une nouvelle installation. [Guide de la passerelle](docs/gateway.md) |
 | Groq direct | Exécutez `make configure` avec une clé personnelle neuve et votre propre quota. |
-| Ollama | Exécutez `make run-local` avec Ollama et le modèle `qwen3.5:4b` installés localement. |
+| Ollama | `make run-local` prépare les composants manquants et lance l’inférence locale. |
 | llama.cpp | Démarrez un serveur llama.cpp autorisé sur `127.0.0.1:8080` et sélectionnez `local`. |
 | Démonstration hors ligne | Lancez `make run ARGS='--profile mock'` pour les plans scénarisés clairement identifiés. |
 
 `make setup` reste disponible pour vérifier le projet hors ligne après
 installation des dépendances. Le profil enregistré et les options explicites
-restent prioritaires.
+restent prioritaires. `make run` et `make setup` exigent `uv` et Python 3.11
+ou ultérieur. [Installation de uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 L’installation a été exercée sur Fedora Linux 43 avec CPython 3.14.10.
 Le [bilan de vérification](docs/FINAL_STATUS.md) indique les contrôles et
@@ -47,18 +48,13 @@ limites exacts. Les autres plateformes restent à vérifier.
 
 ### Exécuter ALEA localement avec Ollama
 
-Installez une fois les dépendances Python verrouillées avec `make setup`.
-Si le modèle manque dans Ollama, téléchargez-le avec `ollama pull qwen3.5:4b`.
-Lancez `make run-local` et ouvrez
-`http://127.0.0.1:8765`. ALEA utilise un service Ollama sur la boucle locale
-qui dispose du modèle demandé ou en démarre un pour la session à partir de
-votre cache de modèles. Le lancement utilise les poids et paquets Python déjà
-installés. L’inférence fonctionne sans clé API ni fournisseur hébergé.
-
-Utilisez `make local-setup` pour vérifier la disponibilité du modèle ou
-`make run-local OLLAMA_MODEL=votre-modele:tag` pour choisir un autre modèle
-installé. La première réponse du modèle peut prendre plus de temps pendant
-le chargement des poids.
+Le lanceur utilise un service Ollama qui dispose déjà du modèle ou démarre
+un service pour la session à partir du cache local. `make local-setup` prépare
+ces composants sans ouvrir l’application. Lancez `make run-local LOCAL_OFFLINE=1`
+pour exiger un démarrage à partir du cache ou
+`make run-local OLLAMA_MODEL=votre-modele:tag` pour choisir un autre modèle local.
+Si le port 8765 est occupé, lancez `make run-local ARGS='--port 8766'`.
+La première réponse peut prendre plus de temps pendant le chargement des poids.
 [Réglages locaux et mesures](docs/moulinette.md#model-efficiency-protocol)
 
 ## Utiliser ALEA
@@ -97,7 +93,7 @@ Exemples de la démonstration hors ligne :
 | --- | --- |
 | `make setup` / `make configure` | Installer et vérifier / choisir le profil |
 | `make run` / `make web` / `make cli` | Lancer ALEA / passer des options web ou terminal dans `ARGS` |
-| `make run-local` / `make local-setup` | Lancer avec Ollama en local / vérifier le modèle installé |
+| `make run-local` / `make local-setup` | Préparer et lancer Ollama en local / le préparer sans ouvrir l’application |
 | `make demo` / `make graphs` | Démonstration scénarisée / figures de la loi normale |
 | `make test` / `make lint` | Tests verrouillés / typage strict, Flake8 et Ruff |
 | `make benchmark` | Auditer la sélection appariée de 24 exercices hors ligne |

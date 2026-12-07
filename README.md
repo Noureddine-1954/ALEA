@@ -12,34 +12,34 @@ complete system answers exercises.
 
 ## Quick start
 
-Required on Linux: Git, GNU Make, Python **3.11 or later**, `uv` and a browser.
-Install prerequisites with your distribution’s package manager or follow the
-[official uv installation guide](https://docs.astral.sh/uv/getting-started/installation/).
-Use a writable checkout with enough space for the locked environment and cache.
+Use Git, Make and a browser on Linux (x86-64 or ARM64) or macOS 14 or
+newer. On Windows, use a Linux checkout in WSL2. The first run needs
+Internet access, `curl` or `wget` if uv is missing, and several GB of disk
+space for the runtime and model.
 
 ```sh
 git clone https://github.com/Noureddine-1954/ALEA.git
 cd ALEA
-make run
+make run-local
 ```
 
-This is the HTTPS form of the configured Git origin. Anonymous cloning
-requires the repository to be public.
-`make run` creates the locked environment with plotting dependencies and
-starts the web app at `http://127.0.0.1:8765`. A new installation selects
-the public inference gateway without asking for an account or a key.
-The configured Worker supplies hosted inference. [Gateway operation](docs/gateway.md)
+Open `http://127.0.0.1:8765`. The command prepares uv, Python 3.14, the
+locked Python environment and Ollama as needed, then downloads `qwen3.5:4b`
+if it is missing. ALEA keeps its tools under `.cache/local` and uses the
+regular Ollama model cache. Inference runs on your machine without an API
+key or administrator privileges. [Ollama release](https://github.com/ollama/ollama/releases/tag/v0.40.21) · [Default model](https://ollama.com/library/qwen3.5:4b)
 
 | Provider | First use |
 | --- | --- |
-| Public gateway | The default with no local inference credential. |
+| Public gateway | `make run` selects hosted inference on a fresh installation. [Gateway operation](docs/gateway.md) |
 | Direct Groq | Run `make configure` with a fresh personal key under your own account and quota. |
-| Ollama | Run `make run-local` with Ollama and a locally installed `qwen3.5:4b` model. |
+| Ollama | `make run-local` prepares missing components and starts local inference. |
 | llama.cpp | Start an authorized llama.cpp endpoint on `127.0.0.1:8080` and select `local`. |
 | Offline demonstration | Run `make run ARGS='--profile mock'` for clearly labeled scripted plans. |
 
 `make setup` remains available for an offline verification after installing
-the environment. Saved provider choices and explicit overrides still work.
+the environment. `make run` and `make setup` use an installed `uv` and Python
+3.11 or later. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 The release workflow was exercised on Fedora Linux 43 with CPython 3.14.10.
 See the [verification record](docs/FINAL_STATUS.md) for exact checks and known
@@ -47,16 +47,12 @@ gaps. Other platforms have no release verification in this record.
 
 ### Run locally with Ollama
 
-Install the locked Python dependencies once with `make setup`. If your Ollama
-service needs the model, download it once with `ollama pull qwen3.5:4b`. Then
-run `make run-local` and open
-`http://127.0.0.1:8765`. ALEA uses a loopback Ollama service with the requested
-model or starts one for this session from your local model cache. Startup uses
-the existing weights and Python packages. Inference uses no API key or hosted
-provider.
-
-Use `make local-setup` to check model availability or
-`make run-local OLLAMA_MODEL=your-model:tag` to select another installed model.
+The launcher reuses an Ollama service that already has the model. It can
+also start a session-owned service from your cache. Run `make local-setup`
+to prepare these components without launching the web app. Use
+`make run-local LOCAL_OFFLINE=1` to require an entirely cached startup or
+`make run-local OLLAMA_MODEL=your-model:tag` to choose a different local model.
+If port 8765 is busy, use `make run-local ARGS='--port 8766'`.
 The first model-driven answer can take longer while Ollama loads the weights.
 [Local settings and measurements](docs/moulinette.md#model-efficiency-protocol)
 
@@ -98,7 +94,7 @@ Examples included in the offline demo:
 | --- | --- |
 | `make setup` / `make configure` | Install and verify / select or change the local profile |
 | `make run` / `make web` / `make cli` | Launch the configured app / pass web or terminal flags through `ARGS` |
-| `make run-local` / `make local-setup` | Launch with local Ollama / check the installed model |
+| `make run-local` / `make local-setup` | Set up and launch local Ollama / prepare and check it without launching the web app |
 | `make demo` / `make graphs` | Scripted examples / export standard normal graphs |
 | `make test` / `make lint` | Locked tests / strict typing, Flake8 and Ruff |
 | `make benchmark` | Audit the 24-question paired development selection offline |

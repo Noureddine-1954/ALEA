@@ -372,15 +372,17 @@ machine had no models listed while the user cache held `qwen3.5:4b`.
 | Priority | Remaining acceptance and evidence |
 | --- | --- |
 | P0 · Verified live | `make run-local` used the installed Qwen 3.5 4B model over HTTP and conversation, returned the checked result `1/3`, and stopped the managed daemon on exit. See [timings and settings](FINAL_STATUS.md#local-ollama-launcher-verification). |
+| P0 · Clean checkout verified | A clean Fedora x86-64 source copy downloaded the tools and model from empty caches, then solved `1/3` with external HTTP blocked and `LOCAL_OFFLINE=1`. [Verification](FINAL_STATUS.md#clean-checkout-local-bootstrap) |
 | P0 · Started | The seed-42 screen completed one A–D pair and paused at the four-request cap. A and B matched `1/2`. C and D were rejected for a nonempty-text validation error before execution. Capture those two raw responses on a bounded local replay to identify the failing fields. Then complete the full screen and the separate production tutor pilot before selecting a candidate. |
 | P1 | Obtain independent mathematical review, evaluate the selected model on 100 development questions, and complete the curated A–E experiments. Measure resource ablation and family-aware uncertainty. Fit calibration only from sufficient reviewed development evidence and report empirical loss. Freeze settings before the held-out run. |
 | P1 | Add reviewed numerical and modeling results to the scientific figures, application and French defense. Confirm official ENSA and Ifzarne references when authorized copies become available. |
 | Release gates | Confirm gateway quota and real hosted inference, GitHub Actions and clean public clone after authorized publication, credential revocation and history remediation, and code and course redistribution permissions. Use the public release gate in `FINAL_STATUS.md` for the owner decisions. |
 
-The local seed-42 screening checkpoint is at `runs/eff-qwen-4b-local-pilot`.
-It uses the cached `qwen3.5:4b` model on a dedicated loopback port. To resume
-with the same settings and a cumulative ceiling of 32 requests, start the
-daemon and run the evaluator from a second terminal in the same checkout.
+The original four-trial checkpoint is at `runs/eff-qwen-4b-local-pilot`.
+It is bound to the code and Git state recorded by that run. Use a new output
+directory for the next screen because the bootstrap changes its code hash.
+Keep a fixed endpoint for the new checkpoint by starting Ollama on the same
+loopback port each time.
 
 ```sh
 OLLAMA_NO_CLOUD=1 OLLAMA_NOPRUNE=1 OLLAMA_NUM_PARALLEL=1 \
@@ -388,7 +390,7 @@ OLLAMA_NO_CLOUD=1 OLLAMA_NOPRUNE=1 OLLAMA_NUM_PARALLEL=1 \
 ```
 
 ```sh
-make moulinette-resume MOULINETTE_PROFILE=ollama \
-  MOULINETTE_OUTPUT=runs/eff-qwen-4b-local-pilot \
+make model-benchmark MOULINETTE_PROFILE=ollama \
+  MOULINETTE_OUTPUT=runs/eff-qwen-4b-local-bootstrap \
   ARGS='--request-budget 32 --set model.base_url=http://127.0.0.1:18766'
 ```

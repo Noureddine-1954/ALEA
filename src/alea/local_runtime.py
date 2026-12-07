@@ -6,13 +6,14 @@ import socket
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
-from subprocess import Popen, TimeoutExpired
+from subprocess import Popen, TimeoutExpired, run
 from tempfile import TemporaryFile
 from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 from alea.agent.http_provider import LOOPBACK, ChatProvider
 from alea.agent.provider import ProviderError
+from alea.local_install import ollama_binary
 from alea.settings import Backend, Settings
 
 
@@ -34,7 +35,7 @@ def _installed(settings: Settings, timeout: float) -> bool | None:
 
 
 @contextmanager
-def local_ollama(settings: Settings) -> Iterator[Settings]:
+def local_ollama(settings: Settings, *, provision: bool = False) -> Iterator[Settings]:
     """Use the configured service or start one with the current user's cache."""
     model = settings.model
     if (
@@ -49,9 +50,11 @@ def local_ollama(settings: Settings) -> Iterator[Settings]:
         yield settings
         return
 
-    executable = shutil.which("ollama")
+    executable = ollama_binary(install=False) or shutil.which("ollama")
+    if executable is None and provision:
+        executable = ollama_binary(install=True)
     if executable is None:
-        raise ValueError("Install Ollama and make the model available locally first.")
+        raise ValueError("Ollama is missing. Run make run-local with network access.")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         host, port = listener.getsockname()
@@ -65,6 +68,9 @@ def local_ollama(settings: Settings) -> Iterator[Settings]:
         OLLAMA_NUM_PARALLEL="1",
         OLLAMA_MAX_LOADED_MODELS="1",
     )
+    # Proxies may be needed by Ollama for the registry. Its CLI talks to loopback.
+    no_proxy = ",".join(filter(None, (env.get("NO_PROXY"), env.get("no_proxy"), host)))
+    env.update(NO_PROXY=no_proxy, no_proxy=no_proxy)
     with TemporaryFile() as log:
         debug = env.get("OLLAMA_DEBUG", "").lower() in {"1", "true"}
         daemon = Popen(
@@ -77,13 +83,8 @@ def local_ollama(settings: Settings) -> Iterator[Settings]:
             deadline = monotonic() + 15
             while daemon.poll() is None:
                 installed = _installed(managed, 1)
-                if installed:
+                if installed is not None:
                     break
-                if installed is False:
-                    raise ValueError(
-                        f"Ollama model {model.id!r} is missing. "
-                        "Install it in your local Ollama cache, then retry."
-                    )
                 if monotonic() >= deadline:
                     raise ValueError("Ollama did not start within 15 seconds.")
                 sleep(0.2)
@@ -91,6 +92,19 @@ def local_ollama(settings: Settings) -> Iterator[Settings]:
                 log.seek(max(0, log.tell() - 2048))
                 details = log.read().decode("utf-8", errors="replace").strip()
                 raise ValueError(f"Ollama exited during startup. {details}")
+            if not installed:
+                if not provision:
+                    raise ValueError(
+                        f"Ollama model {model.id!r} is missing. "
+                        "Run make run-local with network access."
+                    )
+                print(f"Downloading local model {model.id} through Ollama…", flush=True)
+                result = run([executable, "pull", "--", model.id], env=env, check=False)
+                if result.returncode or not _installed(managed, 5):
+                    raise ValueError(
+                        f"Could not install Ollama model {model.id!r}. "
+                        "Check connectivity and disk space, then rerun make run-local."
+                    )
             yield managed
         finally:
             if daemon.poll() is None:

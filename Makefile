@@ -8,7 +8,8 @@ MOULINETTE_SIZE ?= 8
 MOULINETTE_SEED ?= 42
 MOULINETTE_PROFILE ?= groq
 OLLAMA_MODEL ?= qwen3.5:4b
-export OLLAMA_MODEL
+LOCAL_OFFLINE ?= 0
+export OLLAMA_MODEL LOCAL_OFFLINE
 MOULINETTE_OUTPUT ?= runs/moulinette-live-$(MOULINETTE_SIZE)
 MOULINETTE_CASES = runs/moulinette-diverse-$(MOULINETTE_SIZE).jsonl
 MOULINETTE_PER_CHAPTER_8 = 2
@@ -61,11 +62,11 @@ lint-strict: ## Check strict typing and Flake8.
 benchmark: ## Audit the reference dataset and pilot selection entirely offline.
 	@$(ALEA) python -m alea.evaluation.run --profile mock --dataset reference-v1 --pilot --audit
 
-local-setup: ## Check the installed Ollama model using the local launcher.
-	@$(ALEA) python -m alea.evaluation.workspace --local --check --set model.id "$$OLLAMA_MODEL" $(ARGS)
+local-setup: ## Prepare the local runtime and check the Ollama model.
+	@sh scripts/run-local.sh --check $(ARGS)
 
-run-local: ## Launch ALEA offline with an installed Ollama model.
-	@$(ALEA) python -m alea.evaluation.workspace --local --set model.id "$$OLLAMA_MODEL" $(ARGS)
+run-local: ## Prepare missing local dependencies and launch ALEA with Ollama.
+	@sh scripts/run-local.sh $(ARGS)
 
 model-benchmark: moulinette-evaluate ## Screen a candidate with the default eight-case A-D pilot.
 
